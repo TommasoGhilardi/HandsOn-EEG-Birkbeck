@@ -67,8 +67,9 @@ Quarto rendering.
 `notebooks/01-inspect-and-clean.qmd` is the source of truth for Notebook 1.
 It writes `data/local/auditory_oddball_64_clean_raw.fif` when run in
 Jupyter. `notebooks/eeg-hands-on.qmd` is the ignored older all-in-one starter; use
-its epoching and ERP cells as material for Notebook 2. Use `quarto convert`
-to make the matching notebooks and `quarto render` for worked HTML.
+its epoching and ERP cells as material for Notebook 2. Run `quarto convert`
+then `python scripts/polish_notebook.py notebooks/01-inspect-and-clean.ipynb`
+for the student notebook. Use `quarto render` for worked HTML.
 The environment includes ipympl for the interactive MNE browser
 in JupyterLab. Students mark movement intervals on a browser copy, then
 transfer them to the working data. Test notebooks from their own

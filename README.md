@@ -28,6 +28,7 @@ conda env create -f environment.yml
 conda activate eeg-hands-on
 quarto render notebooks/01-inspect-and-clean.qmd
 quarto convert notebooks/01-inspect-and-clean.qmd
+python scripts/polish_notebook.py notebooks/01-inspect-and-clean.ipynb
 jupyter lab
 ```
 
@@ -36,7 +37,7 @@ jupyter lab
 | Path | What it is |
 |---|---|
 | `notebooks/01-inspect-and-clean.qmd` | Source of truth for the lesson |
-| `notebooks/01-inspect-and-clean.ipynb` | Student notebook, generated with `quarto convert` |
+| `notebooks/01-inspect-and-clean.ipynb` | Student notebook, converted from Quarto and polished for Jupyter Markdown |
 | `notebooks/00-lite-check.ipynb` | Browser check: MNE, data access, widget backend |
 | `data/README.md` | The recording, where it comes from, and the event codes |
 | `scripts/prepare_data.py` | Rebuilds the teaching FIF from the FieldTrip source files |

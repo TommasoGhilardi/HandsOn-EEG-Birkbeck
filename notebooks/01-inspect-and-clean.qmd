@@ -763,17 +763,21 @@ motion_browser = motion_view.plot(
     start=62, duration=29, n_channels=4, order=[0, 1, 2, 3], block=False,
     scalings={"eeg": 500e-6, "eog": 500e-6},
 )
-# Open the annotation controls with MNE's standard 'a' shortcut.
+# Register BAD_motion before opening annotation mode: the separate label
+# dialog is hard to use in JupyterLite. These two hooks are private to MNE.
+motion_browser.mne.new_annotation_labels.append("BAD_motion")
+motion_browser._setup_annotation_colors()
+
+# Open annotation mode with MNE's standard 'a' shortcut.
 canvas = motion_browser.canvas
 canvas.callbacks.process("key_press_event", KeyEvent("key_press_event", canvas, "a"))
 ```
 
-Click the annotation controls and type **`motion`** after the pre-filled
-`BAD_` (press **`a`** in the trace browser to reopen the controls if needed).
-Click **Add new label**, select `BAD_motion`, then drag
-from just before each jump until the signal settles. Repeat for all four.
-The label should appear in red. We're marking **time intervals**, not
-marking the channels as bad.
+The browser opens in annotation mode with **`BAD_motion`** selected.
+Drag across the traces from just before each jump until the signal settles.
+Repeat for all four. Each red band should stay in place when you let go.
+If you need to undo one, right-click the band. Press **`a`** in the trace
+browser to turn annotation mode back on if you closed it.
 
 The next cell transfers your four selections to the working recording.
 The HTML uses the worked intervals. In Jupyter, those same intervals

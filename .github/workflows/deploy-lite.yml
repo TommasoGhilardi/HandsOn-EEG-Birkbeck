@@ -34,7 +34,11 @@ jobs:
             "jupyterlite-pyodide-kernel[lock]==0.8.8" \
             "ipympl==0.9.8" \
             jupyterlab-widgets \
-            jupyter-server
+            jupyter-server \
+            PyYAML
+
+      - name: Check notebook Markdown
+        run: python scripts/polish_notebook.py --check notebooks/01-inspect-and-clean.ipynb
 
       - name: Stage the site contents
         run: |
@@ -71,6 +75,9 @@ jobs:
           test -f dist/static/pyodide-lock/pyodide-lock.json
           test -f dist/files/notebooks/01-inspect-and-clean.ipynb
           test -f dist/files/data/local/auditory_oddball_64_raw.fif
+
+      - name: Apply the site theme
+        run: python scripts/apply_lite_theme.py dist
 
       - uses: actions/upload-pages-artifact@v3
         with:
