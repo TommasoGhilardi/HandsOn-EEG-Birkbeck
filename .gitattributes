@@ -1,0 +1,8 @@
+# Keep shell scripts usable on Linux even when edited on Windows.
+* text=auto
+binder/postBuild text eol=lf
+*.sh text eol=lf
+
+# Recordings and figures are binary.
+*.fif binary
+*.png binary
