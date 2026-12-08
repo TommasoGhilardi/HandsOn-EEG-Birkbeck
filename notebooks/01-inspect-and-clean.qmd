@@ -240,13 +240,14 @@ that layout and draw it.
 #| code-fold: true
 #| code-summary: "Show how the standard head map is set up"
 
+# Match only EEG channel names; the eye channels don't belong on the scalp map.
 eeg_names = [
     name for name, kind in zip(raw.ch_names, raw.get_channel_types()) if kind == "eeg"
 ]
 standard_montage = mne.channels.make_standard_montage("biosemi64")
 if set(eeg_names) != set(standard_montage.ch_names):
     raise ValueError("Rebuild the teaching FIF to use the 10–10 channel names; see data/README.md.")
-display_raw = raw.copy().set_montage(standard_montage)
+display_raw = raw.copy().set_montage(standard_montage)  # Use the template only for drawings.
 ```
 
 ```{python}
@@ -277,10 +278,12 @@ above the other with a fixed offset so they don't overlap.
 #| label: fig-first-seconds
 #| fig-alt: "Six EEG channels across the first ten seconds, stacked with a shared microvolt scale."
 
+# Pick six channels and turn the time window into sample indices.
 eeg_overview = ["Fp2", "Fz", "C3", "Cz", "CP4", "O1"]
 start, stop = raw.time_as_index([1, 11], use_rounding=True)
 signals = raw.get_data(picks=eeg_overview, start=start, stop=stop, units="uV")
 
+# Stack the traces 150 µV apart so they don't sit on top of each other.
 spacing = 150
 fig, ax = plt.subplots(figsize=(9, 4.2), layout="constrained")
 for row, signal in enumerate(signals):
@@ -326,6 +329,8 @@ opens the scrollable version.
 #| code-summary: "Show how the MNE browser snapshot is made"
 
 mne.viz.set_browser_backend("matplotlib")
+
+# Put these channels on screen first; keep the rest available by scrolling.
 browser_channels = ["Fp2", "Fz", "C3", "Cz", "CP4", "Pz", "O1", "VEOG"]
 first_channels = [raw.ch_names.index(name) for name in browser_channels]
 order = first_channels + [i for i in range(len(raw.ch_names)) if i not in first_channels]
@@ -421,13 +426,18 @@ head. The hollow dot marks the mastoid on the schematic.
 #| label: fig-recorded-reference
 #| fig-alt: "A head schematic marks the right mastoid beside the C3 and CP4 traces."
 
+# Read C3 and CP4 as recorded, without changing their reference.
 signals = reference_demo.get_data(picks=central_channels, units="uV")
 fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+
+# Left panel: draw the head and mark the reference.
 head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
 head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
 head.scatter(0.95, -0.5, facecolor="white", edgecolor="#16736C", zorder=3)
 head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Right mastoid")
 head.axis("off")
+
+# Right panel: plot both channels on the same voltage scale used below.
 ax.plot(reference_demo.times, signals.T, label=central_channels)
 ax.set(title="Recorded right mastoid reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
 ax.legend()
@@ -445,9 +455,12 @@ idea with two *recorded scalp electrodes* near those areas: `P9` and
 #| label: fig-paired-reference
 #| fig-alt: "A head schematic marks P9 and P10 beside the traces referenced to their mean."
 
+# Subtract the mean of P9 and P10 at every sample.
 paired = reference_demo.copy().set_eeg_reference(["P9", "P10"])
 signals = paired.get_data(picks=central_channels, units="uV")
 fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+
+# Left panel: show where P9 and P10 sit.
 head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
 head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
 head.scatter([-0.77, 0.77], [-0.55, -0.55], color="#16736C")
@@ -455,6 +468,8 @@ head.text(-0.77, -0.4, "P9", ha="center")
 head.text(0.77, -0.4, "P10", ha="center")
 head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Scalp pair")
 head.axis("off")
+
+# Right panel: plot the same two channels after re-referencing.
 ax.plot(paired.times, signals.T, label=central_channels)
 ax.set(title="P9/P10 reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
 ax.legend()
@@ -472,9 +487,12 @@ do not contribute to the EEG average.
 #| label: fig-average-reference
 #| fig-alt: "A head schematic shows contributions from across the scalp beside the average-referenced traces."
 
+# Start from the recorded reference again so the examples are independent.
 averaged = reference_demo.copy().set_eeg_reference("average")
 signals = averaged.get_data(picks=central_channels, units="uV")
 fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+
+# Left panel: the dots show coverage across the scalp, not exact electrode positions.
 head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
 head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
 head.scatter(
@@ -483,6 +501,8 @@ head.scatter(
 )
 head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Scalp average")
 head.axis("off")
+
+# Right panel: keep the time window and voltage limits from the earlier plots.
 ax.plot(averaged.times, signals.T, label=central_channels)
 ax.set(title="Average reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
 ax.legend()
@@ -577,17 +597,20 @@ expected. Let's look at two stretches of the recording before deciding.
 #| code-summary: "Show the code for the channel check"
 #| fig-alt: "Two windows compare a flat channel, an ordinary EEG channel, and a channel whose noise runs off the scale."
 
+# Include C3 as an example of an ordinary EEG channel.
 suspects = flat_channels + ["C3"] + noisy_channels
 fig, axes = plt.subplots(
     len(suspects), 2, figsize=(9, 4.6), sharex="col", sharey=True,
     squeeze=False, layout="constrained",
 )
+
+# Each column is a different two-second window; each row is one channel.
 for column, (window_start, window_end) in enumerate([(20, 22), (30, 32)]):
     start, stop = working.time_as_index([window_start, window_end], use_rounding=True)
     signals = working.get_data(picks=suspects, start=start, stop=stop, units="uV")
     axes[0, column].set_title(f"{window_start}–{window_end} s")
     for ax, name, signal in zip(axes[:, column], suspects, signals):
-        ax.plot(working.times[start:stop], signal - np.median(signal), lw=0.8)
+        ax.plot(working.times[start:stop], signal - np.median(signal), lw=0.8)  # Centre for display.
         if column == 0:
             ax.set_ylabel(f"{name}\n(µV)")
     axes[-1, column].set_xlabel("Recording time (s)")
@@ -618,10 +641,14 @@ gains if the bad channels are left in the average reference.
 
 start, stop = working.time_as_index([20, 22], use_rounding=True)
 short_window = mne.io.RawArray(working.get_data(start=start, stop=stop), working.info)
+
+# Clear the flags on one copy so its average includes the bad channels.
 unchecked = short_window.copy()
 unchecked.info["bads"] = []
 unchecked.set_eeg_reference("average")
-checked = short_window.copy().set_eeg_reference("average")
+checked = short_window.copy().set_eeg_reference("average")  # This copy keeps the flags.
+
+# Measure how much that choice changed CP4, in microvolts.
 shift = (unchecked.get_data(picks=["CP4"]) - checked.get_data(picks=["CP4"]))[0] * 1e6
 print(f"CP4 moves by up to {np.abs(shift).max():.1f} µV, about {shift.std():.1f} µV on average")
 ```
@@ -719,6 +746,7 @@ fig, axes = plt.subplots(
     len(repaired_channels), 1, sharex=True, figsize=(8, 3.6), layout="constrained",
 )
 for ax, name in zip(axes, repaired_channels):
+    # Draw the repaired trace in orange and its neighbours in grey.
     for channel, style in [(name, dict(color="#A74B1E", lw=1.4)), *[
         (other, dict(color="0.6", lw=0.9)) for other in neighbours[name]
     ]]:
@@ -762,6 +790,8 @@ from matplotlib.backend_bases import KeyEvent
 
 %matplotlib widget
 mne.viz.set_browser_backend("matplotlib")
+
+# Draw on a copy of the raw traces so the original recording stays untouched.
 motion_view = raw.copy().pick(motion_channels)
 motion_browser = motion_view.plot(
     start=62, duration=29, n_channels=4, order=[0, 1, 2, 3], block=False,
@@ -791,31 +821,45 @@ without making a selection.
 ```{python}
 #| label: annotate-motion
 
-# Start with the worked example; replace it if you drew your own intervals.
+# 1. Start with the worked example.
 motion_starts = np.array([62.86, 73.06, 84.06, 88.58])
 motion_ends = np.array([63.74, 73.94, 84.94, 89.46])
 
+# 2. Use your four intervals instead, if you drew them.
 if "motion_view" in globals():
     drawn = motion_view.annotations[motion_view.annotations.description == "BAD_motion"]
     if len(drawn):
         if len(drawn) != 4:
             raise ValueError("Finish marking all four intervals in the browser and rerun this cell.")
-        motion_starts = drawn.onset - motion_view.first_time
+        motion_starts = drawn.onset - motion_view.first_time  # Seconds from the start of the recording.
         motion_ends = motion_starts + drawn.duration
     else:
         print("No intervals drawn; using the worked example.")
 
-# Replace any previous movement annotations so rerunning doesn't duplicate them.
+# 3. Replace the movement annotations on the working recording.
 old_motion = np.flatnonzero(working.annotations.description == "BAD_motion")
-working.annotations.delete(old_motion)
+working.annotations.delete(old_motion)  # Avoid duplicates when rerunning this cell.
 working.annotations.append(
     onset=working.first_time + motion_starts,
     duration=motion_ends - motion_starts,
     description=["BAD_motion"] * len(motion_starts),
 )
 print(f"{len(motion_starts)} BAD_motion intervals")
+```
 
+#### Which tones started during movement?
+
+This check looks at the tone onsets. In Notebook 2, we'll check the whole
+epoch around each onset, so a tone can also be rejected if movement starts
+just before or after it.
+
+```{python}
+#| label: check-motion-tone-onsets
+
+# Keep standard and deviant tones, leaving out button presses.
 tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
+
+# Compare each tone time with all four movement intervals.
 overlapping_tones = tone_onsets[
     ((tone_onsets[:, None] >= motion_starts) & (tone_onsets[:, None] < motion_ends)).any(axis=1)
 ]
@@ -844,6 +888,7 @@ start, stop = raw.time_as_index([62, 91], use_rounding=True)
 motion_signals = raw.get_data(picks=motion_channels, start=start, stop=stop) * 1e6
 fig, axes = plt.subplots(4, 1, sharex=True, sharey=True, figsize=(9, 5.4), layout="constrained")
 
+# Use the same shading and tone markers on every trace.
 for ax, name, signal in zip(axes, motion_channels, motion_signals):
     ax.plot(raw.times[start:stop], signal - np.median(signal), color="#375D89")
     for begin, end in zip(motion_starts, motion_ends):
@@ -880,6 +925,7 @@ which is why the detector gets `VEOG` and not `HEOG`.
 #| label: detect-blink-candidates
 
 blink_events = mne.preprocessing.find_eog_events(raw, ch_name="VEOG")
+# The first column holds sample numbers. Divide by samples per second to get time.
 blink_times = (blink_events[:, 0] - raw.first_samp) / raw.info["sfreq"]
 print(f"Found {len(blink_times)} candidate peaks")
 ```
@@ -893,10 +939,14 @@ the same time?
 #| label: select-blink-window
 
 candidate_number = 79
-blink_peak = blink_times[candidate_number - 1]
+blink_peak = blink_times[candidate_number - 1]  # Python counts from zero.
+
+# Plot about two seconds, but mark only the short interval around the peak.
 blink_window = (max(0, blink_peak - 1), min(raw.times[-1], blink_peak + 1))
 blink_start, blink_end = max(0, blink_peak - 0.2), min(raw.times[-1], blink_peak + 0.2)
 print(f"Candidate {candidate_number}: {blink_peak:.3f} s")
+
+# Read the same sample window from all three channels.
 start, stop = raw.time_as_index(blink_window, use_rounding=True)
 blink_channels = ["Fp2", "VEOG", "HEOG"]
 blink_traces = raw.get_data(picks=blink_channels, start=start, stop=stop)
@@ -954,10 +1004,13 @@ if "BAD_blink" not in working.annotations.description:
 #| code-summary: "Show the marked interval"
 #| fig-alt: "The reviewed eye-channel candidate is shaded as BAD_blink, with a nearby tone marked when it is in view."
 
+# Read the eye trace and find the tone closest to the blink.
 start, stop = working.time_as_index(blink_window, use_rounding=True)
 eye_trace = working.get_data(picks=["VEOG"], start=start, stop=stop, units="uV")[0]
 tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
 nearest_tone = tone_onsets[np.argmin(np.abs(tone_onsets - blink_peak))]
+
+# Shade the bad interval; draw the tone marker only if it's in view.
 fig, ax = plt.subplots(figsize=(8, 2.3), layout="constrained")
 ax.plot(working.times[start:stop], eye_trace - np.median(eye_trace))
 ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.2, label="BAD_blink")
@@ -995,6 +1048,7 @@ the HTML report.
 %matplotlib widget
 mne.viz.set_browser_backend("matplotlib")
 
+# Put the movement channels at the top when reopening the browser.
 annotated_view = working.copy().set_montage(standard_montage)
 first_channels = [working.ch_names.index(name) for name in motion_channels]
 order = first_channels + [i for i in range(len(working.ch_names)) if i not in first_channels]
@@ -1038,7 +1092,9 @@ check what the fit does to an example it didn't train on.
 
 # Keep VEOG for comparison, but fit ICA on EEG only.
 ica_input = working.copy().pick(good_channels + ["VEOG"])
-ica_fit = ica_input.copy().filter(l_freq=1, h_freq=None, picks="eeg")
+ica_fit = ica_input.copy().filter(l_freq=1, h_freq=None, picks="eeg")  # Only the fitting copy gets 1 Hz.
+
+# Fit using every second sample and skip the marked bad intervals.
 ica = mne.preprocessing.ICA(n_components=15, random_state=97, max_iter=500)
 ica.fit(ica_fit, picks="eeg", decim=2, reject_by_annotation=True)
 ```
@@ -1055,6 +1111,7 @@ candidate to inspect; by itself it doesn't tell us to remove anything.
 candidates, eog_scores = ica.find_bads_eog(
     ica_fit, ch_name="VEOG", measure="correlation", threshold=0.3
 )
+# Pick the strongest match even if its peak points the opposite way.
 blink_component = max(candidates, key=lambda i: abs(eog_scores[i]))
 print(f"Candidate: ICA{blink_component:03d} (EOG correlation: {eog_scores[blink_component]:+.2f})")
 ```
@@ -1083,7 +1140,7 @@ is arbitrary, so the two peaks don't have to point in the same direction.
 before_ica = ica_input.copy().crop(*blink_window, include_tmax=False)
 component_trace = ica.get_sources(before_ica).get_data()[blink_component]
 eye_trace = before_ica.get_data(picks=["VEOG"], units="uV")[0]
-times = blink_window[0] + before_ica.times
+times = blink_window[0] + before_ica.times  # Put the cropped trace back on the recording clock.
 ```
 
 ```{python}
@@ -1145,11 +1202,15 @@ eeg_after = after_ica.get_data(picks=["Fp2"], units="uV")[0]
 #| fig-alt: "Overlaid Fp2 traces before and after applying the ICA selection, with vertical EOG below."
 
 fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
+
+# Top: compare before and after using the same baseline.
 baseline_uv = np.median(eeg_before)
 axes[0].plot(times, eeg_before - baseline_uv, label="Before ICA")
 axes[0].plot(times, eeg_after - baseline_uv, label="After ICA selection")
 axes[0].set_ylabel("Fp2 (µV)")
 axes[0].legend(frameon=False)
+
+# Bottom: show the eye trace for timing. Shade the marked blink in both panels.
 axes[1].plot(times, eye_trace - np.median(eye_trace), color="#A74B1E")
 axes[1].set(ylabel="VEOG (µV)", xlabel="Recording time (s)")
 for ax in axes:
