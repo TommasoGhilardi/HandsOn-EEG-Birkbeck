@@ -70,9 +70,9 @@ directory. The HTML keeps static plots with worked selections.
 
 The publication target is
 [`TommasoGhilardi/HandsOn-EEG-Birkbeck`](https://github.com/TommasoGhilardi/HandsOn-EEG-Birkbeck).
-Public redistribution terms for the FieldTrip recording and the
-participant's age have not been confirmed. `old/` and `data/local/` are
-ignored. The Binder link targets Notebook 1; it has not
-been verified live, and a public launch needs approved access to the FIF.
-Once the data and repository are available, prebuild the teaching release
-and verify a fresh Binder session opens the notebook and runs all cells.
+The teaching FIF is tracked so Binder sessions work; `old/` and the rest of
+`data/local/` stay ignored. Redistribution terms for the FieldTrip recording
+and the participant's age should still be confirmed with the source. The
+Binder link targets Notebook 1; it has not been verified live yet. The first
+public launch should confirm the build, then a cold session should run all
+cells of `notebooks/01-inspect-and-clean.ipynb`.

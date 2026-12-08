@@ -48,9 +48,11 @@ four `BAD_motion` intervals in the MNE browser. One spans the standard
 tone at 88.784 s. A detected blink is marked `BAD_blink` (route 1) and
 also repaired with ICA on a copy (route 2). The lesson provides worked
 intervals for the HTML report.
-The public course notebook is designed for this same FieldTrip file.
-Its redistribution terms and participant age have not been verified,
-and the inputs and FIF are ignored by Git.
+
+`local/auditory_oddball_64_raw.fif` is tracked in this repository so that a
+Binder session can run the lesson; the BrainVision inputs and the earlier
+archives stay out of Git. Redistribution terms for the recording and the
+participant's age still need confirming with the source.
 
 [oslo]: https://www.fieldtriptoolbox.org/workshop/oslo2019/introduction/
 [natmeg]: https://www.fieldtriptoolbox.org/workshop/natmeg2014/meg_audodd/

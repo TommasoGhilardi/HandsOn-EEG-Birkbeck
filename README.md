@@ -13,7 +13,9 @@ event-related potential.
 `notebooks/01-inspect-and-clean.ipynb` and run the cells in order. The first
 launch of a new image can take a few minutes while Binder builds it; later
 launches reuse that image and start much faster. If you are teaching, open the
-link a few minutes early so a slow build is not in front of the room.
+link a few minutes early so a slow build is not in front of the room. If the
+plotting widgets misbehave, run `notebooks/00-binder-check.ipynb` first; it
+tests the kernel and the widget backend in about twenty seconds.
 
 **Locally.** Install Quarto, then:
 
@@ -45,10 +47,9 @@ it is not needed to run anything here.
 The lesson reads `data/local/auditory_oddball_64_raw.fif`: the first eight
 minutes of a FieldTrip/NatMEG oddball recording, 64 EEG channels and two eye
 channels at 250 Hz, with four movement artifacts and two deliberately damaged
-channels added for the exercises. `data/README.md` documents the source and
-the event codes. If that file is absent, the lesson stops at its first cell
-with a message pointing there; `notebooks/00-binder-check.ipynb` still checks
-the environment.
+channels added for the exercises. It is included in this repository, so a
+Binder session has everything it needs. `data/README.md` documents the source
+and the event codes.
 
 ## Licence
 
