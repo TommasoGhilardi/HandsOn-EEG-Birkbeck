@@ -1,0 +1,18 @@
+project:
+  type: default
+  execute-dir: project
+  output-dir: _site
+  render:
+    - notebooks/01-inspect-and-clean.qmd
+
+execute:
+  warning: false
+
+format:
+  html:
+    theme: [sandstone, bookup.scss]
+    highlight-style: zenburn
+    embed-resources: true
+    page-layout: full
+    lightbox: true
+    toc: true

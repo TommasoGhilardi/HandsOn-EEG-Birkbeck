@@ -1,0 +1,17 @@
+/.pixi/
+/old/
+/notebooks/eeg-hands-on.qmd
+/notebooks/eeg-hands-on.ipynb
+*.fif
+
+/.quarto/
+/_site/
+/.ipynb_checkpoints/
+**/.ipynb_checkpoints/
+__pycache__/
+
+**/*.quarto_ipynb
+
+# The teaching recording is 30 MiB. Uncomment the next two lines once its
+# redistribution terms are confirmed, then `git add -f data/local`:
+# !/data/local/auditory_oddball_64_raw.fif

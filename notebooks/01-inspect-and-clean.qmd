@@ -1,0 +1,1182 @@
+---
+title: "EEG hands-on 1: Meet the recording and clean it up"
+subtitle: "Birkbeck · From the oddball task to a cleaned EEG recording"
+jupyter: python3
+---
+
+[Open Notebook 1 in Binder](https://mybinder.org/v2/gh/TommasoGhilardi/HandsOn-EEG-Birkbeck/HEAD?urlpath=lab/tree/notebooks/01-inspect-and-clean.ipynb)
+· The live notebook needs `auditory_oddball_64_raw.fif` in the session.
+
+Welcome to the first EEG tutorial! We'll open a real recording in
+**MNE**, find a blink, and figure out which bits of the signal we'd
+actually trust. By the end, you'll have a cleaned recording ready for
+the event-related potential (ERP) in Notebook 2.
+
+::: {.callout-note}
+### A note on what this is — and isn't
+
+The pipeline we show here isn't a list of best practices. It's a guided
+tour of what's possible. EEG preprocessing involves a lot of choices:
+which filter to use, which channels to trust, and when to exclude a bit of
+data. The goal is to get comfortable with the tools and the logic, so you
+can make your own decisions rather than follow a recipe blindly.
+:::
+
+## 1. Meet the recording
+
+### What was the participant doing?
+
+Imagine hearing the same tone over and over: *beep, beep, beep…* Then one
+comes along that's a little higher in pitch. That's the **oddball**. In
+this experiment, the frequent tone is the **standard**
+(1,000 Hz) and the rarer one is the **deviant** (1,200 Hz). A deviant came
+after a run of three to seven standards. The participant pressed a button
+when they heard it, using the hand shown by a cue. They were also given a
+chance to blink after the response.
+
+### What might we see in the EEG?
+
+Both tones can produce a response. The question is whether the response
+to the deviant looks different. In Notebook 2, we'll line up the EEG to
+the onset of each tone, average the two conditions separately, and subtract
+**standard from deviant**. One pattern we might see is an early negative
+difference over the front and centre of the scalp, consistent with a
+response called **mismatch negativity**, or **MMN**.
+
+There's a catch: the deviant is rarer, higher in pitch, and calls for a
+button press. One person's difference waveform can't tell us how much of
+the difference comes from each of those things.
+
+### Where's the data?
+
+You'll need one file: `auditory_oddball_64_raw.fif`. In JupyterLab, look
+in the file browser for `data` → `local`. That's where the practical
+expects the file. If you've been given a copy separately, put it there.
+If Jupyter says it can't find the file, check that folder first.
+
+Let's open it. MNE calls the continuous recording `raw`, so that's what
+we'll call it here too.
+
+```{python}
+#| label: load-data
+
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import mne
+import numpy as np
+
+mne.set_log_level("WARNING")
+
+filename = Path("data/local/auditory_oddball_64_raw.fif")
+data_path = filename if filename.is_file() else Path("..") / filename
+if not data_path.is_file():
+    raise FileNotFoundError("The prepared oddball FIF is missing; see data/README.md.")
+
+raw = mne.io.read_raw_fif(data_path)
+```
+
+### From tones to triggers
+
+How does MNE know what was *happening* at any given moment? The experiment
+left us markers called **triggers**. Let's plot a few before we look at
+the EEG itself.
+
+```{python}
+#| label: fig-trigger-timeline
+#| code-fold: true
+#| code-summary: "Show the code for the trigger timeline"
+#| fig-cap: "Markers from the recording, 10–27 s. Only tone onsets and button presses are shown."
+#| fig-alt: "A timeline with grey standard tones and orange deviant tones on the top row, and blue button presses on the bottom row. A press follows each deviant."
+
+onsets = raw.annotations.onset - raw.first_time
+codes = raw.annotations.description
+in_window = (onsets >= 10) & (onsets <= 27)
+standards = onsets[in_window & (codes == "STI101/1")]
+deviants = onsets[in_window & (codes == "STI101/2")]
+presses = onsets[in_window & np.isin(codes, ["STI102/256", "STI102/4096"])]
+
+fig, ax = plt.subplots(figsize=(9, 2.15), layout="constrained")
+ax.vlines(standards, 0.84, 1.16, color="0.52", lw=2, label="Standard")
+ax.vlines(deviants, 0.84, 1.16, color="#B45D27", lw=3, label="Deviant")
+ax.scatter(presses, np.zeros_like(presses), color="#375D89", label="Button press")
+ax.annotate(f"{deviants[0]:.3f} s", (deviants[0], 1.16), xytext=(7, 4),
+            textcoords="offset points", color="#914619")
+ax.annotate(f"{presses[0]:.3f} s", (presses[0], 0), xytext=(7, 1),
+            textcoords="offset points", color="#375D89")
+ax.set(xlim=(10, 27), ylim=(-0.35, 1.58), xlabel="Recording time (s)",
+       yticks=[0, 1], yticklabels=["Button presses", "Tone onsets"])
+ax.spines[["top", "right", "left"]].set_visible(False)
+ax.tick_params(axis="y", length=0)
+ax.legend(frameon=False, ncol=3, loc="upper right")
+plt.show()
+```
+
+The `STI101/1` and `STI101/2` markers tell us when the standard and deviant
+tones started. The button markers are a separate set. **Quick question:**
+if we want the brain's response to the sound, which marker should become
+time zero — the tone or the button press?
+
+### What is EEG, once it's in a file?
+
+An EEG electrode measures a tiny **voltage difference** relative to a
+reference. The recorder samples that difference at regular intervals.
+Pick one electrode and one second of our recording and you get **250
+numbers** — one every **4 milliseconds**.
+
+MNE stores those numbers in **volts**. `0.000025 V` is `25 µV` (microvolts).
+Same measurement, easier numbers to read. Let's print the first five
+samples and then turn the whole second into a trace.
+
+```{python}
+#| label: samples-at-one-electrode
+
+samples_per_second = int(raw.info["sfreq"])
+one_second = raw.get_data(picks=["Fp2"], stop=samples_per_second)[0]
+print("Time (s):", raw.times[:5])
+print("Voltage (V):", one_second[:5].round(8))
+print("Voltage (µV):", (one_second[:5] * 1e6).round(2))
+```
+
+```{python}
+#| label: fig-one-second
+#| fig-alt: "One second of Fp2 in microvolts. The same 250 samples look nearly flat on a wide voltage scale and clearly vary on a tighter scale."
+
+one_second_uv = one_second * 1e6
+center_uv = np.median(one_second_uv)
+span_uv = np.max(np.abs(one_second_uv - center_uv))
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.5), layout="constrained")
+for ax, span, title in zip(axes, [span_uv * 20, span_uv * 1.1], ["Wide scale", "Closer look"]):
+    ax.plot(raw.times[:samples_per_second], one_second_uv)
+    ax.set(title=title, ylabel="Fp2 (µV)", ylim=(center_uv - span, center_uv + span))
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+Only the **vertical scale** changed here. A trace that *looks* flat
+isn't necessarily a flat channel — check the numbers before you decide.
+
+### What's in the data?
+
+EEG data comes in many formats (EDF, BrainVision, EEGLAB, …). MNE supports
+most of them with a consistent `read_raw_*` interface. Here we're using
+**FIF**, MNE's native format. This file contains the first eight minutes
+of the recording: **64 EEG channels and two eye channels (EOG)**, sampled
+at 250 Hz. `HEOG` picks up horizontal eye movements; `VEOG` picks up
+vertical movements and blinks. The event markers are stored separately
+as annotations. The EEG is still in its acquisition reference.
+
+Now run `raw` on its own — MNE prints a compact summary of your recording:
+number of channels, sampling rate, duration, and more. It's a quick sanity
+check you'll use constantly.
+
+```{python}
+#| label: raw-summary
+
+raw
+```
+
+`raw.info` is MNE's catch-all metadata object. There's a lot in there.
+For now, two fields you'll use most are the sampling rate and the bad
+channel list. An empty bad channel list just means nothing has been
+flagged yet.
+
+```{python}
+#| label: inspect-info
+
+print("Sampling rate:", raw.info["sfreq"], "Hz")
+print("Channels marked bad:", raw.info["bads"])
+print(raw.get_channel_types(unique=True))
+```
+
+`raw.ch_names` is an attribute (no parentheses). `raw.get_channel_types()`
+is a method (with parentheses). You'll forget the parentheses at some
+point — everyone does.
+
+### Where's the actual signal?
+
+We've opened the file and poked around in `raw.info`. So where are all
+those voltage numbers hiding?
+
+![John Travolta looks around, puzzled, in Pulp Fiction.](https://media.tenor.com/KRS1qz0uobkAAAAM/pulp-fiction-john-travolta.gif)
+
+Ask MNE for them with `raw.get_data()`. Each row is a channel; each
+column is one sample across all the channels. The array tells us **what**
+the voltage was, and `raw.times` tells us **when**. Let's ask for just one
+second. Before you run the cell, guess how many rows and columns you'll get.
+
+```{python}
+#| label: signal-array
+
+first_second = raw.get_data(stop=samples_per_second)
+print("Array shape:", first_second.shape)
+print("First five sample times (s):", raw.times[:5])
+```
+
+The trigger markers are stored in `raw.annotations`. Annotations can
+also flag periods of bad data. Same mechanism, two very different jobs —
+keep that in mind.
+
+### Where are the electrodes?
+
+MNE keeps track of electrode locations using a **montage**: a map that
+links each channel name to a position on the head. Without it, MNE can
+read the voltages but has no idea where on the scalp they came from —
+which rules out scalp maps and interpolation later on. Our 64 EEG
+electrodes follow the familiar **64-site 10–10 layout**, so let's load
+that layout and draw it.
+
+```{python}
+#| label: set-up-display-montage
+#| code-fold: true
+#| code-summary: "Show how the standard head map is set up"
+
+eeg_names = [
+    name for name, kind in zip(raw.ch_names, raw.get_channel_types()) if kind == "eeg"
+]
+standard_montage = mne.channels.make_standard_montage("biosemi64")
+if set(eeg_names) != set(standard_montage.ch_names):
+    raise ValueError("Rebuild the teaching FIF to use the 10–10 channel names; see data/README.md.")
+display_raw = raw.copy().set_montage(standard_montage)
+```
+
+```{python}
+#| label: fig-montage
+#| fig-alt: "A 64-site 10–10 head map with every EEG channel name shown."
+
+fig, ax = plt.subplots(figsize=(7.2, 6.5), layout="constrained")
+display_raw.plot_sensors(ch_type="eeg", show_names=True, axes=ax, show=False)
+ax.set_title("64-site 10–10 electrode layout")
+plt.show()
+```
+
+There's your scalp: `Fp2` at the front, `C3` on the left, `CP4` on the
+right, `O1` at the back. Those are the names we'll use in the code, and
+the ones you'll see in the trace browser. The drawing uses a copy of the
+recording, so the picture never touches the signals or the positions
+stored with them.
+
+### Let's look at the data
+
+Now for the part everyone actually wants to do: **looking at the data**.
+EEG amplitudes are tiny — we're talking microvolts — so the scale decides
+what you see. The values in MNE are in volts; we multiply by `1e6` to plot
+them in microvolts (µV). Here are ten seconds of six channels, drawn one
+above the other with a fixed offset so they don't overlap.
+
+```{python}
+#| label: fig-first-seconds
+#| fig-alt: "Six EEG channels across the first ten seconds, stacked with a shared microvolt scale."
+
+eeg_overview = ["Fp2", "Fz", "C3", "Cz", "CP4", "O1"]
+start, stop = raw.time_as_index([1, 11], use_rounding=True)
+signals = raw.get_data(picks=eeg_overview, start=start, stop=stop, units="uV")
+
+spacing = 150
+fig, ax = plt.subplots(figsize=(9, 4.2), layout="constrained")
+for row, signal in enumerate(signals):
+    ax.plot(raw.times[start:stop], signal - np.median(signal) + row * spacing, lw=0.8)
+ax.set(
+    xlabel="Recording time (s)", ylabel="",
+    yticks=spacing * np.arange(len(eeg_overview)), yticklabels=eeg_overview,
+)
+plt.show()
+```
+
+Ten seconds is less than 2% of the file. Let's zoom out and look at the
+whole eight minutes. Two traces are enough to start with: `Cz` at the top
+of the head, and `VEOG`, which sits next to the eye.
+
+```{python}
+#| label: fig-overview
+#| fig-alt: "Cz and the vertical EOG across the whole eight minutes, with large excursions standing out from the rest."
+
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(9, 3.6), layout="constrained")
+for ax, name in zip(axes, ["Cz", "VEOG"]):
+    signal = raw.get_data(picks=[name], units="uV")[0]
+    ax.plot(raw.times, signal - np.median(signal), lw=0.3)
+    ax.set_ylabel(f"{name} (µV)")
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+Eight minutes is a lot to take in at once, and this view hides the detail
+inside each second. That's what the trace browser is for: it shows a window
+at a time and lets you move along the recording.
+
+#### Explore the traces in MNE's browser
+
+Here's MNE's trace browser, with the standard trigger markers along the
+bottom. The HTML report shows a still image; in JupyterLab the next cell
+opens the scrollable version.
+
+```{python}
+#| label: fig-mne-browser
+#| fig-alt: "MNE trace browser with the frontal EEG and vertical EOG channels at the top, and trigger markers along the time axis."
+#| code-fold: true
+#| code-summary: "Show how the MNE browser snapshot is made"
+
+mne.viz.set_browser_backend("matplotlib")
+browser_channels = ["Fp2", "Fz", "C3", "Cz", "CP4", "Pz", "O1", "VEOG"]
+first_channels = [raw.ch_names.index(name) for name in browser_channels]
+order = first_channels + [i for i in range(len(raw.ch_names)) if i not in first_channels]
+browser_options = dict(start=0, duration=10, n_channels=8, order=order, block=False)
+snapshot = display_raw.copy().plot(**browser_options, show=False)
+snapshot.set_size_inches(10, 5)
+plt.show()
+```
+
+In JupyterLab, run the next cell for the scrollable version. Click inside the plot
+and use **← / →** to move through time, **↑ / ↓** to see more channels, or
+**+ / −** to change the scale. Scroll along and watch for the things you
+noticed in the two figures above. This is a viewing copy, so nothing you do
+here changes the recording.
+
+```{python}
+#| label: browse-raw
+#| eval: false
+
+%matplotlib widget
+browser = display_raw.copy().plot(**browser_options)
+```
+
+When you're done exploring, run this cell to close the browser and switch
+back to ordinary inline plots. In the HTML report, use the static figure
+above.
+
+```{python}
+#| label: close-browser
+#| eval: false
+
+if "browser" in globals():
+    plt.close(browser)
+%matplotlib inline
+```
+
+### What did you notice?
+
+Looking back at those traces, a few things stand out. Maybe you spotted all
+of them, maybe none — either way, here's what we'll deal with later:
+
+| What it looks like | How often | What kind of problem |
+|---|---|---|
+| A trace that never moves | The whole recording | a **bad channel** |
+| A trace that is far hairier than its neighbours | The whole recording | a **bad channel** |
+| A big slow swing that comes and goes | A fraction of a second, many times | a **bad moment** |
+| A jump across several traces that settles back | One short stretch | a **bad moment** |
+
+Two different problems need two different tools. A bad **channel** is
+flagged for the whole recording and can be repaired from its neighbours. A
+bad **moment** is marked as a time interval and can be rejected — or, if
+the pattern repeats, repaired. The rest of this notebook is organised
+around that split, so keep it in mind.
+
+## 2. Prepare the continuous EEG
+
+### A word on reference
+
+EEG doesn't measure voltage in an absolute sense. It measures the
+*difference* in voltage between an electrode and a reference point.
+Every single value in your data array is relative to something. Change
+that something, and the waveform can change too.
+
+Let's compare the same two seconds from `C3` on the left and `CP4` on
+the right. We use the same display filter and voltage scale in all three
+plots. The golden rule: **when in doubt, use `.copy()`**. We want to be
+able to go back to the original.
+
+```{python}
+#| label: set-up-reference-plots
+#| code-fold: true
+#| code-summary: "Show the setup and plotting code"
+
+# Filter with context on both sides, then keep just the display window.
+display_start, display_end = 20, 22
+context_start = max(0, display_start - 30)
+context_end = min(raw.times[-1], display_end + 30)
+reference_demo = raw.copy().pick("eeg").crop(context_start, context_end).load_data()
+reference_demo.filter(0.1, 30, n_jobs=1)
+reference_demo.crop(display_start - context_start, display_end - context_start)
+
+central_channels = ["C3", "CP4"]
+```
+
+#### 1. Keep the recorded reference
+
+The acquisition notes put the reference on the **right mastoid**, behind
+the ear. It isn't a separate signal in the file. Both channels were
+measured relative to it, even though one is on the opposite side of the
+head. The hollow dot marks the mastoid on the schematic.
+
+```{python}
+#| label: fig-recorded-reference
+#| fig-alt: "A head schematic marks the right mastoid beside the C3 and CP4 traces."
+
+signals = reference_demo.get_data(picks=central_channels, units="uV")
+fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
+head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
+head.scatter(0.95, -0.5, facecolor="white", edgecolor="#16736C", zorder=3)
+head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Right mastoid")
+head.axis("off")
+ax.plot(reference_demo.times, signals.T, label=central_channels)
+ax.set(title="Recorded right mastoid reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
+ax.legend()
+plt.show()
+```
+
+#### 2. Use two scalp electrodes near the mastoids
+
+Why use a pair? It gives both sides a say. The left mastoid was ground
+and isn't available as a second mastoid signal. Instead, we'll show the
+idea with two *recorded scalp electrodes* near those areas: `P9` and
+`P10`. We subtract their mean from every EEG channel.
+
+```{python}
+#| label: fig-paired-reference
+#| fig-alt: "A head schematic marks P9 and P10 beside the traces referenced to their mean."
+
+paired = reference_demo.copy().set_eeg_reference(["P9", "P10"])
+signals = paired.get_data(picks=central_channels, units="uV")
+fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
+head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
+head.scatter([-0.77, 0.77], [-0.55, -0.55], color="#16736C")
+head.text(-0.77, -0.4, "P9", ha="center")
+head.text(0.77, -0.4, "P10", ha="center")
+head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Scalp pair")
+head.axis("off")
+ax.plot(paired.times, signals.T, label=central_channels)
+ax.set(title="P9/P10 reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
+ax.legend()
+plt.show()
+```
+
+#### 3. Use the mean of the good EEG channels
+
+Instead of relying on two electrodes, we can subtract the mean of the
+good EEG channels. This is called an **average reference**. It depends on
+where the electrodes are and which ones you include. The eye channels
+do not contribute to the EEG average.
+
+```{python}
+#| label: fig-average-reference
+#| fig-alt: "A head schematic shows contributions from across the scalp beside the average-referenced traces."
+
+averaged = reference_demo.copy().set_eeg_reference("average")
+signals = averaged.get_data(picks=central_channels, units="uV")
+fig, (head, ax) = plt.subplots(1, 2, figsize=(8, 2.5), width_ratios=[1, 3], layout="constrained")
+head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
+head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
+head.scatter(
+    [-0.5, 0, 0.5, -0.7, 0, 0.7, -0.5, 0, 0.5],
+    [0.5, 0.7, 0.5, 0, 0, 0, -0.5, -0.7, -0.5], color="#16736C",
+)
+head.set(xlim=(-1.2, 1.2), ylim=(-1.2, 1.25), aspect="equal", title="Scalp average")
+head.axis("off")
+ax.plot(averaged.times, signals.T, label=central_channels)
+ax.set(title="Average reference", xlabel="Time (s)", ylabel="Voltage (µV)", ylim=(-40, 60))
+ax.legend()
+plt.show()
+```
+
+Did the gap between the two traces get smaller? At any given sample we
+subtract the *same* value from both, so their difference stays the same
+even though each waveform changes.
+
+```{python}
+#| label: check-reference-difference
+
+left_recorded, right_recorded = reference_demo.get_data(picks=central_channels)
+left_avg, right_avg = averaged.get_data(picks=central_channels)
+print("Same left–right difference:", np.allclose(left_recorded - right_recorded, left_avg - right_avg))
+```
+
+::: {.callout-warning}
+### So which comes first?
+
+An average reference is built from the channels you give it. If a channel is
+broken, its bad signal ends up in the average, and the average is subtracted
+from **every** channel. So the order matters:
+
+1. Find the bad channels.
+2. Flag them in `raw.info["bads"]`.
+3. Build the average — MNE leaves flagged channels out.
+4. Interpolate the bad channels afterwards, if you want them back.
+
+Get that order wrong and one bad electrode quietly contaminates the whole
+head. That's a good reason to stop here and check the channels.
+:::
+
+### Identify bad channels
+
+There are two kinds of problems we'll look for:
+
+- **Flat channels** — no signal at all, or almost none. Easy to spot once
+  you know the channel has been flat for a while.
+- **Noisy channels** — the signal is there, but it's unusually noisy
+  compared to other electrodes. Harder to spot from a single moment.
+
+Both are in the recording you just scrolled through. Rather than squint at
+64 channels, let's ask MNE to make a first pass, then check its answer by
+eye. Start from a working copy so the raw recording stays untouched.
+
+```{python}
+#| label: copy-working
+
+working = raw.copy().load_data()
+```
+
+We'll use an automatic check to get a first pass, then verify visually.
+Both steps matter. In the first minute, `annotate_amplitude` looks for
+channels whose signal hardly changes. Here we flag a channel if it
+stays nearly flat for at least one second at a time and is flat for
+more than half the minute.
+
+```{python}
+#| label: find-flat-channels
+
+quality_segment = working.copy().crop(tmax=60)
+_, flat_channels = mne.preprocessing.annotate_amplitude(
+    quality_segment, flat={"eeg": 0.1e-6}, min_duration=1,
+    bad_percent=50, picks="eeg",
+)
+print("Flat candidates:", flat_channels)
+```
+
+Next, MNE's **Local Outlier Factor** looks for signals that stand out
+from other channels. Leave the flat candidates out of this comparison.
+
+```{python}
+#| label: find-bad-channels
+
+non_flat = [name for name in eeg_names if name not in flat_channels]
+noisy_channels = mne.preprocessing.find_bad_channels_lof(
+    quality_segment, picks=non_flat, threshold=2,
+)
+print("Noisy candidates:", noisy_channels)
+```
+
+Here the cut-offs are deliberately simple. A word of caution: no
+automatic method is perfect. Frontal electrodes are closer to the eyes
+and muscles, and can look noisier even when they're recording exactly as
+expected. Let's look at two stretches of the recording before deciding.
+
+```{python}
+#| label: fig-check-bad-channels
+#| code-fold: true
+#| code-summary: "Show the code for the channel check"
+#| fig-alt: "Two windows compare a flat channel, an ordinary EEG channel, and a channel whose noise runs off the scale."
+
+suspects = flat_channels + ["C3"] + noisy_channels
+fig, axes = plt.subplots(
+    len(suspects), 2, figsize=(9, 4.6), sharex="col", sharey=True,
+    squeeze=False, layout="constrained",
+)
+for column, (window_start, window_end) in enumerate([(20, 22), (30, 32)]):
+    start, stop = working.time_as_index([window_start, window_end], use_rounding=True)
+    signals = working.get_data(picks=suspects, start=start, stop=stop, units="uV")
+    axes[0, column].set_title(f"{window_start}–{window_end} s")
+    for ax, name, signal in zip(axes[:, column], suspects, signals):
+        ax.plot(working.times[start:stop], signal - np.median(signal), lw=0.8)
+        if column == 0:
+            ax.set_ylabel(f"{name}\n(µV)")
+    axes[-1, column].set_xlabel("Recording time (s)")
+axes[0, 0].set_ylim(-180, 180)  # the noisy channel runs off this scale
+plt.show()
+```
+
+One channel has taken the afternoon off; another is doing far too much —
+so much that it runs off the top and bottom of the plot. Neither problem
+looks like the blinks we saw. We'll mark both. One of MNE's nicest
+features: **marking a channel as bad doesn't delete it**. The data is
+still there, just flagged.
+
+```{python}
+#| label: mark-bad-channels
+
+working.info["bads"] = sorted(set(raw.info["bads"] + flat_channels + noisy_channels))
+print("Marked bad:", working.info["bads"])
+```
+
+### What if we ignored the noisy channel?
+
+`CP4` is a healthy channel. Before we repair anything, let's see what it
+gains if the bad channels are left in the average reference.
+
+```{python}
+#| label: compare-reference-choices
+
+start, stop = working.time_as_index([20, 22], use_rounding=True)
+short_window = mne.io.RawArray(working.get_data(start=start, stop=stop), working.info)
+unchecked = short_window.copy()
+unchecked.info["bads"] = []
+unchecked.set_eeg_reference("average")
+checked = short_window.copy().set_eeg_reference("average")
+shift = (unchecked.get_data(picks=["CP4"]) - checked.get_data(picks=["CP4"]))[0] * 1e6
+print(f"CP4 moves by up to {np.abs(shift).max():.1f} µV, about {shift.std():.1f} µV on average")
+```
+
+One noisy electrode out of 64 adds only a few microvolts — small, but it
+lands on **every** channel, and it never goes away. Marking it bad costs
+nothing: the samples stay in the file, the channel just stops taking part
+in the average.
+
+### Filter and re-reference the working data
+
+An ERP doesn't need either extreme of the frequency range. Very slow
+wander comes from the electrodes and the skin, not from the response we
+care about; very fast wiggles are mostly muscle. A **band-pass filter**
+keeps the middle. We'll use **0.1–30 Hz**: 0.1 Hz to drop the drift, 30 Hz
+to drop the fuzz.
+
+Filters aren't a hard wall, and a smoother trace isn't automatically a
+cleaner one. Watch what changes and what survives.
+
+```{python}
+#| label: apply-bandpass
+
+filter_start, filter_stop = working.time_as_index([26, 30], use_rounding=True)
+before = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
+
+working.filter(l_freq=0.1, h_freq=30, picks="eeg", n_jobs=1)
+after = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
+```
+
+Now plot exactly the same window. Filtering changes `working` directly;
+if you want to try a different cutoff, start again from the working copy.
+
+```{python}
+#| label: fig-filter
+#| fig-alt: "The same EEG channel and time window before and after band-pass filtering, with the same voltage scale."
+
+fig, axes = plt.subplots(2, 1, sharex=True, sharey=True, figsize=(8, 3.4), layout="constrained")
+for ax, title, signal in zip(axes, ["Before filtering", "After 0.1–30 Hz"], [before, after]):
+    ax.plot(working.times[filter_start:filter_stop], signal - np.median(signal))
+    ax.set(title=title, ylabel="CP4 (µV)")
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+Each trace is centred for display so we can compare the fluctuations on
+the same scale. We filtered the continuous EEG and left the eye
+channels as they were. Now we're ready to re-reference. MNE
+automatically excludes channels marked as bad when computing the
+average — which is exactly why we identified them first.
+
+```{python}
+#| label: apply-average-reference
+
+good_channels = [name for name in eeg_names if name not in working.info["bads"]]
+working.set_eeg_reference("average")
+```
+
+### Interpolate bad channels
+
+We've re-referenced using only the good channels, but we still have two
+bad electrodes. Can we recover them? Yes, up to a point. MNE can
+**interpolate** a bad channel: estimate its signal from other good
+electrodes. The EEG method is called **spherical spline interpolation**,
+which accounts for where the electrodes sit on the scalp. It's not as
+good as having a clean recording in the first place — but it gives us
+an estimate where we otherwise have unusable data.
+
+```{python}
+#| label: interpolate-bads
+
+repaired_channels = working.info["bads"].copy()
+working.interpolate_bads(reset_bads=True)
+print("Interpolated:", repaired_channels)
+```
+
+`reset_bads=True` clears the flags on the working copy. It doesn't turn
+those channels back into measurements. What the electrode recorded is gone
+— interpolation doesn't undo the damage, it fills the gap with a guess
+built from the surrounding electrodes. So does the guess look believable?
+Compare each repaired channel with two of its neighbours, on the same
+scale.
+
+```{python}
+#| label: fig-check-interpolation
+#| code-fold: true
+#| code-summary: "Show the code for comparing the repaired channel with its neighbours"
+#| fig-alt: "Each repaired channel is drawn with two neighbouring electrodes. The estimate looks like plausible EEG but does not reproduce either neighbour."
+
+neighbours = {"FC5": ["FC3", "F7"], "P4": ["CP2", "P8"]}
+start, stop = working.time_as_index([30, 32], use_rounding=True)
+
+fig, axes = plt.subplots(
+    len(repaired_channels), 1, sharex=True, figsize=(8, 3.6), layout="constrained",
+)
+for ax, name in zip(axes, repaired_channels):
+    for channel, style in [(name, dict(color="#A74B1E", lw=1.4)), *[
+        (other, dict(color="0.6", lw=0.9)) for other in neighbours[name]
+    ]]:
+        signal = working.get_data(picks=[channel], start=start, stop=stop, units="uV")[0]
+        ax.plot(working.times[start:stop], signal - np.median(signal), label=channel, **style)
+    ax.set_ylabel(f"{name} (µV)")
+axes[0].legend(frameon=False, ncol=3)
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+The repaired trace has the right size and the right rhythm, and it looks
+like EEG. It is also *not* the signal that electrode measured — no method
+can recover that. This is the trade you're making: one plausible channel
+instead of one unusable one.
+
+### What if the participant moves their head?
+
+A head movement can shift an electrode or tug on a cable. On the screen
+that might look like several traces jumping together, then settling back
+down. That doesn't automatically mean every electrode involved is bad
+for the whole recording.
+
+The teaching FIF contains **four strong, simulated movement artifacts**
+of different strengths. Let's find them by eye in the *raw* traces
+between 62 and 91 seconds. Look for an abrupt jump across several
+channels followed by a return towards the baseline. The simulated
+movement is only in the EEG; real movement can affect the eye channel too.
+
+```{python}
+#| label: movement-channels
+
+motion_channels = ["C3", "CP4", "CP1", "VEOG"]
+```
+
+```{python}
+#| label: browse-movement
+#| eval: false
+
+from matplotlib.backend_bases import KeyEvent
+
+%matplotlib widget
+mne.viz.set_browser_backend("matplotlib")
+motion_view = raw.copy().pick(motion_channels)
+motion_browser = motion_view.plot(
+    start=62, duration=29, n_channels=4, order=[0, 1, 2, 3], block=False,
+    scalings={"eeg": 500e-6, "eog": 500e-6},
+)
+# Open the annotation controls with MNE's standard 'a' shortcut.
+canvas = motion_browser.canvas
+canvas.callbacks.process("key_press_event", KeyEvent("key_press_event", canvas, "a"))
+```
+
+Click the annotation controls and type **`motion`** after the pre-filled
+`BAD_` (press **`a`** in the trace browser to reopen the controls if needed).
+Click **Add new label**, select `BAD_motion`, then drag
+from just before each jump until the signal settles. Repeat for all four.
+The label should appear in red. We're marking **time intervals**, not
+marking the channels as bad.
+
+The next cell transfers your four selections to the working recording.
+The HTML uses the worked intervals. In Jupyter, those same intervals
+are available if you skip the GUI or run through the whole notebook
+without making a selection.
+
+```{python}
+#| label: annotate-motion
+
+motion_starts = np.array([62.86, 73.06, 84.06, 88.58])
+motion_ends = np.array([63.74, 73.94, 84.94, 89.46])
+
+if "motion_view" in globals():
+    drawn = motion_view.annotations[motion_view.annotations.description == "BAD_motion"]
+    if len(drawn):
+        if len(drawn) != 4:
+            raise ValueError("Finish marking all four intervals in the browser and rerun this cell.")
+        motion_starts = drawn.onset - motion_view.first_time
+        motion_ends = motion_starts + drawn.duration
+    else:
+        print("No intervals drawn; using the worked example.")
+
+old_motion = np.flatnonzero(working.annotations.description == "BAD_motion")
+working.annotations.delete(old_motion)
+working.annotations.append(
+    onset=working.first_time + motion_starts,
+    duration=motion_ends - motion_starts,
+    description=["BAD_motion"] * len(motion_starts),
+)
+print(f"{len(motion_starts)} BAD_motion intervals")
+
+tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
+overlapping_tones = tone_onsets[
+    ((tone_onsets[:, None] >= motion_starts) & (tone_onsets[:, None] < motion_ends)).any(axis=1)
+]
+print("Tone onsets inside BAD_motion intervals (s):", overlapping_tones.round(3))
+```
+
+Once you've transferred the intervals, close the browser and return to
+inline plots.
+
+```{python}
+#| label: close-movement-browser
+#| eval: false
+
+if "motion_browser" in globals():
+    plt.close(motion_browser)
+%matplotlib inline
+```
+
+```{python}
+#| label: fig-motion-comparison
+#| fig-alt: "Three EEG traces and one EOG trace with the marked movement intervals shaded."
+#| code-fold: true
+#| code-summary: "Show the movement comparison plot"
+
+start, stop = raw.time_as_index([62, 91], use_rounding=True)
+motion_signals = raw.get_data(picks=motion_channels, start=start, stop=stop) * 1e6
+fig, axes = plt.subplots(4, 1, sharex=True, sharey=True, figsize=(9, 5.4), layout="constrained")
+
+for ax, name, signal in zip(axes, motion_channels, motion_signals):
+    ax.plot(raw.times[start:stop], signal - np.median(signal), color="#375D89")
+    for begin, end in zip(motion_starts, motion_ends):
+        ax.axvspan(begin, end, color="#B45D27", alpha=0.18)
+    for tone in overlapping_tones:
+        ax.axvline(tone, color="0.3", ls="--")
+    ax.set_ylabel(f"{name}\n(µV)")
+
+axes[0].set_title("Marked movement intervals (shaded); overlapping tones (dashed)")
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+Check that the tone at **88.784 s** sits inside the strongest movement
+interval. Its marker stays in the file; MNE will reject the epoch when
+we turn the tone markers into trials.
+
+### Blinks: the same moment, over and over
+
+The movements above were one-offs. Blinks are the opposite problem: the
+same stereotyped deflection, dozens of times, mostly over the front of the
+head. They were in the whole-recording overview as slow swings. We don't
+have to hunt for them by eye — MNE can find candidates in the **vertical
+eye channel**, `VEOG`. It filters that channel for detection and returns
+peak samples. These are leads, not labels: a glance sideways can trigger
+the detector too.
+
+We have two eye channels, and the names say which is which. `HEOG` is
+horizontal: it sits beside the eye and picks up sideways movements.
+`VEOG` is vertical, so it sees the eyelid coming down. Blinks are vertical,
+which is why the detector gets `VEOG` and not `HEOG`.
+
+```{python}
+#| label: detect-blink-candidates
+
+blink_events = mne.preprocessing.find_eog_events(raw, ch_name="VEOG")
+blink_times = (blink_events[:, 0] - raw.first_samp) / raw.info["sfreq"]
+print(f"Found {len(blink_times)} candidate peaks")
+```
+
+Now compare both eye channels with a frontal EEG channel (`Fp2`). We'll
+inspect one candidate with a clear deflection. Try changing the candidate
+number to see another example. What happens in the three traces at about
+the same time?
+
+```{python}
+#| label: select-blink-window
+
+candidate_number = 79
+blink_peak = blink_times[candidate_number - 1]
+blink_window = (max(0, blink_peak - 1), min(raw.times[-1], blink_peak + 1))
+blink_start, blink_end = max(0, blink_peak - 0.2), min(raw.times[-1], blink_peak + 0.2)
+print(f"Candidate {candidate_number}: {blink_peak:.3f} s")
+start, stop = raw.time_as_index(blink_window, use_rounding=True)
+blink_channels = ["Fp2", "VEOG", "HEOG"]
+blink_traces = raw.get_data(picks=blink_channels, start=start, stop=stop)
+```
+
+```{python}
+#| label: fig-raw-blink
+#| fig-alt: "Frontal EEG, the vertical eye channel and the horizontal eye channel around the same detected peak. The vertical channel moves by hundreds of microvolts, the horizontal one hardly at all."
+
+fig, axes = plt.subplots(3, 1, sharex=True, figsize=(8, 4.8), layout="constrained")
+for ax, channel, signal in zip(axes, blink_channels, blink_traces):
+    ax.plot(raw.times[start:stop], (signal - np.median(signal)) * 1e6)
+    ax.axvline(blink_peak, color="0.5", ls="--", lw=1)
+    ax.set_ylabel(f"{channel} (µV)")
+axes[-1].set_xlabel("Recording time (s)")
+plt.show()
+```
+
+That's a genuine eye artifact: big, frontal, and nothing like the EEG
+around it. Note the scale on each panel — `VEOG` swings by hundreds of
+microvolts while `HEOG` barely moves. Now, what do we do with it? There are
+two defensible answers, and they cost different things.
+
+- **Throw the moment away.** Mark the interval, and any trial that overlaps
+  it is excluded. Nothing invented, but those trials are gone.
+- **Repair the moment.** Keep the data and remove the eye component with
+  ICA, fitted on a copy. The trials survive, but you now trust a
+  decomposition to have found the right component.
+
+We'll do the first one properly, then try the second.
+
+### Route 1: mark the blink and drop those trials
+
+At this point we have a filtered, re-referenced recording with all
+channels in place. The electrode was working; a brief bit of the signal was
+dominated by eye activity. Mark **the interval around the candidate we
+inspected**, not the whole channel. We won't reject every detected peak
+automatically. If you choose another candidate, inspect the traces and
+adjust the window before marking it.
+
+```{python}
+#| label: annotate-blink
+
+if "BAD_blink" not in working.annotations.description:
+    working.annotations.append(
+        onset=working.first_time + blink_start,
+        duration=blink_end - blink_start,
+        description="BAD_blink",
+    )
+```
+
+```{python}
+#| label: fig-marked-blink
+#| code-fold: true
+#| code-summary: "Show the marked interval"
+#| fig-alt: "The reviewed eye-channel candidate is shaded as BAD_blink, with a nearby tone marked when it is in view."
+
+start, stop = working.time_as_index(blink_window, use_rounding=True)
+eye_trace = working.get_data(picks=["VEOG"], start=start, stop=stop, units="uV")[0]
+tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
+nearest_tone = tone_onsets[np.argmin(np.abs(tone_onsets - blink_peak))]
+fig, ax = plt.subplots(figsize=(8, 2.3), layout="constrained")
+ax.plot(working.times[start:stop], eye_trace - np.median(eye_trace))
+ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.2, label="BAD_blink")
+if blink_window[0] <= nearest_tone <= blink_window[1]:
+    ax.axvline(nearest_tone, color="0.35", ls="--", label="Tone onset")
+ax.set(xlabel="Recording time (s)", ylabel="VEOG (µV)")
+ax.legend(frameon=False)
+plt.show()
+```
+
+::: {.callout-note}
+### The `BAD_` naming convention
+
+MNE recognises annotations that start with `BAD_` when we ask it to reject
+epochs that overlap bad segments. Everything after the underscore tells us
+why the interval was flagged. We haven't deleted the samples or the
+original tone markers. In Notebook 2, we'll see whether any tone epoch
+overlaps this blink.
+:::
+
+### Check the red intervals in MNE's browser
+
+Open the browser again in JupyterLab, this time **after** marking the
+bad intervals. It starts near the strongest movement. Look for the
+standard tone (`STI101/1`) at **88.784 s** inside the red `BAD_motion`
+zone. The marker is still there; it's the epoch around that marker that
+we'll exclude. Scroll to around **390 s** to find the red `BAD_blink`
+zone too. The plots above show the marked intervals if you're reading
+the HTML report.
+
+```{python}
+#| label: browse-annotated-recording
+#| eval: false
+
+%matplotlib widget
+mne.viz.set_browser_backend("matplotlib")
+
+annotated_view = working.copy().set_montage(standard_montage)
+first_channels = [working.ch_names.index(name) for name in motion_channels]
+order = first_channels + [i for i in range(len(working.ch_names)) if i not in first_channels]
+annotated_browser = annotated_view.plot(
+    start=86, duration=6,
+    n_channels=8, order=order, block=False,
+)
+```
+
+When you're done exploring, close the browser and return to inline plots.
+
+```{python}
+#| label: close-annotated-browser
+#| eval: false
+
+if "annotated_browser" in globals():
+    plt.close(annotated_browser)
+    del annotated_browser, annotated_view
+%matplotlib inline
+```
+
+### Route 2: repair the blink with ICA
+
+The other option is to keep those trials. Think of the recording like a
+room full of microphones, each picking up a mixture of sounds.
+**Independent component analysis (ICA)** tries to separate the mixture
+into patterns that vary independently. A blink often becomes one of those
+patterns, because it has a similar shape and hits much the same electrodes
+every time.
+
+Let's fit ICA on the **good, measured EEG channels**. We leave out the
+two channels we interpolated: they were estimated from the other
+electrodes and don't add new measurements. We high-pass the fitting copy
+at **1 Hz** to reduce slow drift. The copy we'll clean later still uses
+our original **0.1–30 Hz** band-pass. ICA also skips the `BAD_` intervals
+during fitting, including the blink we marked. We'll use that blink to
+check what the fit does to an example it didn't train on.
+
+```{python}
+#| label: fit-ica
+
+ica_input = working.copy().pick(good_channels + ["VEOG"])
+ica_fit = ica_input.copy().filter(l_freq=1, h_freq=None, picks="eeg")
+ica = mne.preprocessing.ICA(n_components=15, random_state=97, max_iter=500)
+ica.fit(ica_fit, picks="eeg", decim=2, reject_by_annotation=True)
+```
+
+#### Which component looks like a blink?
+
+`VEOG` is our clue. It wasn't used to fit ICA. Now we'll ask MNE which
+components track that eye channel. A high correlation gives us a
+candidate to inspect; by itself it doesn't tell us to remove anything.
+
+```{python}
+#| label: find-ica-blink
+
+candidates, eog_scores = ica.find_bads_eog(
+    ica_fit, ch_name="VEOG", measure="correlation", threshold=0.3
+)
+blink_component = max(candidates, key=lambda i: abs(eog_scores[i]))
+print(f"Candidate: ICA{blink_component:03d} (EOG correlation: {eog_scores[blink_component]:+.2f})")
+```
+
+Compare the **scalp maps**. Is the suggested component strongest near
+the front of the head, where we'd expect a blink to show up? The HTML
+shows a worked selection. In JupyterLab you can change it.
+
+```{python}
+#| label: fig-ica-scalp-maps
+#| fig-alt: "Gallery of ICA scalp maps. A grey title marks the worked blink component selected for removal."
+
+ica.exclude = [blink_component]
+ica.plot_components(ncols=5, show=False)
+plt.show()
+```
+
+Now compare the **component time course** with `VEOG` during the
+blink we marked earlier. Check the timing and shape before deciding
+whether to remove the suggested component. The sign of an ICA component
+is arbitrary, so the two peaks don't have to point in the same direction.
+
+```{python}
+#| label: get-ica-blink-traces
+
+before_ica = ica_input.copy().crop(*blink_window, include_tmax=False)
+component_trace = ica.get_sources(before_ica).get_data()[blink_component]
+eye_trace = before_ica.get_data(picks=["VEOG"], units="uV")[0]
+times = blink_window[0] + before_ica.times
+```
+
+```{python}
+#| label: fig-ica-and-eog
+#| fig-alt: "The candidate ICA component and the vertical EOG trace show a deflection at the same time during the marked blink."
+
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
+axes[0].plot(times, component_trace, color="#375D89")
+axes[0].set_ylabel(f"ICA{blink_component:03d}\n(a.u.)")
+axes[1].plot(times, eye_trace - np.median(eye_trace), color="#A74B1E")
+axes[1].set(ylabel="VEOG (µV)", xlabel="Recording time (s)")
+for ax in axes:
+    ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.15)
+plt.show()
+```
+
+In the live gallery, **click a component title** to select or deselect it.
+A grey title means it will be removed. MNE's suggested blink component is
+selected to start with.
+
+```{python}
+#| label: select-ica-components
+#| eval: false
+
+%matplotlib widget
+ica_gallery = ica.plot_components(ncols=5)
+```
+
+When you're ready, run this cell to see which components you've selected.
+
+```{python}
+#| label: close-ica-gallery
+#| eval: false
+
+if "ica_gallery" in globals():
+    plt.close(ica_gallery)
+%matplotlib inline
+print("Components marked for removal:", ica.exclude)
+```
+
+#### Apply your selection and check the result
+
+Let's remove the selected component or components on a copy. Do the large eye-related
+deflections shrink? Is there still EEG outside the blink? Compare the
+same channel on the same scale rather than just looking for a smoother
+line. The eye channel stays as it was.
+
+```{python}
+#| label: apply-ica-blink
+
+print("Using this exclusion list:", ica.exclude)
+after_ica = ica.apply(before_ica.copy())
+eeg_before = before_ica.get_data(picks=["Fp2"], units="uV")[0]
+eeg_after = after_ica.get_data(picks=["Fp2"], units="uV")[0]
+```
+
+```{python}
+#| label: fig-ica-before-and-after
+#| fig-alt: "Overlaid Fp2 traces before and after applying the ICA selection, with vertical EOG below."
+
+fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
+baseline_uv = np.median(eeg_before)
+axes[0].plot(times, eeg_before - baseline_uv, label="Before ICA")
+axes[0].plot(times, eeg_after - baseline_uv, label="After ICA selection")
+axes[0].set_ylabel("Fp2 (µV)")
+axes[0].legend(frameon=False)
+axes[1].plot(times, eye_trace - np.median(eye_trace), color="#A74B1E")
+axes[1].set(ylabel="VEOG (µV)", xlabel="Recording time (s)")
+for ax in axes:
+    ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.15)
+plt.show()
+```
+
+So which route? It depends on what you need. Route 1 is transparent and
+costs trials; Route 2 keeps them but asks you to trust the decomposition.
+Neither rescues the movement-contaminated tone at **88.784 s** — a
+single-component repair is not designed for that.
+
+### Save the cleaned recording
+
+A clear saving strategy from the start will save you pain later. FIF keeps
+the signal, the channel info, the montage, and the annotations together.
+Run this cell in Jupyter to write the cleaned checkpoint next to the raw
+FIF. `overwrite=True` replaces the **checkpoint** if you run it again.
+
+```{python}
+#| label: save-cleaned-fif
+#| eval: false
+
+clean_path = data_path.with_name("auditory_oddball_64_clean_raw.fif")
+working.info["description"] = (
+    "Auditory oddball; EEG filtered 0.1–30 Hz and average-referenced "
+    f"before interpolation of {', '.join(repaired_channels)}; "
+    "BAD_blink and BAD_motion annotated."
+)
+working.save(clean_path, overwrite=True)
+```
+
+That's the checkpoint: a cleaned continuous recording with its bad
+intervals still marked. It uses **Route 1** — the ICA correction was only
+ever applied to a copy, so nothing from the decomposition is baked in.
+Notebook 2 works from this file.
+
+### Wrap-up
+
+That's a lot for a first tutorial — but you now have a solid foundation
+to build on. You read the experiment's triggers, looked at the recording
+from whole minutes down to individual seconds, compared references, found
+and repaired two bad channels, marked a movement burst and a blink, and saw
+what it costs to repair a blink instead of dropping it. In Notebook 2
+we'll open the cleaned FIF, cut trials around the **tones**, and see what
+survives all the way to the ERP.
+

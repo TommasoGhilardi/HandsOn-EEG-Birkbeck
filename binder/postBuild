@@ -1,0 +1,23 @@
+#!/bin/bash
+# Runs at image build time, as the notebook user, in the repository root.
+# Fail loudly here rather than in front of a room of students.
+set -euo pipefail
+
+python - <<'PY'
+from pathlib import Path
+
+import ipympl
+import matplotlib
+import mne
+import numpy as np
+import sklearn
+
+print(f"mne {mne.__version__} | numpy {np.__version__} | matplotlib {matplotlib.__version__}")
+print(f"ipympl {ipympl.__version__} | scikit-learn {sklearn.__version__}")
+
+data = Path("data/local/auditory_oddball_64_raw.fif")
+if data.is_file():
+    print(f"teaching data: {data} ({data.stat().st_size / 2**20:.1f} MiB)")
+else:
+    print(f"WARNING: {data} is missing; the lesson stops at its first cell.")
+PY
