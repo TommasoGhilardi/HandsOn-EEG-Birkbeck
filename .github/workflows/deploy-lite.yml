@@ -1,0 +1,60 @@
+name: Build and publish the browser version
+
+# Builds the notebooks into a JupyterLite site and publishes it on GitHub Pages.
+# Everything runs in the visitor's browser: no server, no account.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install JupyterLite
+        run: |
+          pip install \
+            "jupyterlite-core>=0.8,<0.9" \
+            "jupyterlite-pyodide-kernel>=0.8,<0.9" \
+            jupyter-server
+
+      - name: Stage the site contents
+        run: |
+          mkdir -p site/notebooks site/data/local
+          cp notebooks/00-lite-check.ipynb site/notebooks/
+          cp notebooks/01-inspect-and-clean.ipynb site/notebooks/
+          cp data/README.md site/data/
+          cp data/local/auditory_oddball_64_raw.fif site/data/local/
+
+      - name: Build the site
+        run: jupyter lite build --contents site --output-dir dist
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

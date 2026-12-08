@@ -58,6 +58,14 @@ Earlier datasets are archive material under `old/`.
 
 ## Files, verification, and Binder
 
+The repository has two hosts for the same lesson. `main` is the browser
+version: GitHub Actions builds a JupyterLite site from `notebooks/` and
+`data/` and publishes it on GitHub Pages. `binder` is the Binder version,
+with `binder/environment.yml`, `binder/postBuild`, and the image-caching
+workflow. Notebook 1 starts with a guarded setup cell that only acts when
+`sys.platform == "emscripten"`: it installs MNE with `%pip` and fetches the
+FIF from the published site, so the rest of the notebook is host-agnostic.
+
 `notebooks/01-inspect-and-clean.qmd` is the source of truth for Notebook 1.
 It writes `data/local/auditory_oddball_64_clean_raw.fif` when run in
 Jupyter. `notebooks/eeg-hands-on.qmd` is the ignored older all-in-one starter; use

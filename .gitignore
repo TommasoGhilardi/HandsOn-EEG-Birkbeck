@@ -15,3 +15,11 @@
 __pycache__/
 
 **/*.quarto_ipynb
+
+# JupyterLite build output
+/site/
+/dist/
+/dist-test/
+# JupyterLite build cache
+/.jupyterlite.doit.db
+
