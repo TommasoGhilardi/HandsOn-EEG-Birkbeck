@@ -1,0 +1,30 @@
+/* File-list icons only; keep JupyterLab's document actions and other icons. */
+.jp-DirListing-item[data-file-type="notebook"] {
+  --devstart-file-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='2.5' width='11' height='15' rx='1.5'/%3E%3Cpath d='M3 6h3M3 10h3M3 14h3m2-5h4m-4 4h4'/%3E%3C/svg%3E");
+  --devstart-file-colour: var(--jp-accent-color1);
+}
+
+/* Match the end of the filename on the first line of the FIF tooltip. */
+.jp-DirListing-item[data-isdir="false"][title*=".fif\00000a" i] {
+  --devstart-file-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 10h3l2-4 3 8 3-10 2 6h3'/%3E%3C/svg%3E");
+  --devstart-file-colour: var(--jp-brand-color1);
+}
+
+.jp-DirListing-item:is([data-file-type="notebook"], [data-isdir="false"][title*=".fif\00000a" i])
+  .jp-DirListing-itemIcon > svg {
+  display: none;
+}
+
+.jp-DirListing-item:is([data-file-type="notebook"], [data-isdir="false"][title*=".fif\00000a" i])
+  .jp-DirListing-itemIcon::before {
+  content: "";
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--devstart-file-colour);
+  mask: var(--devstart-file-icon) center / contain no-repeat;
+}
+
+.jp-DirListing-item.jp-mod-selected {
+  --devstart-file-colour: currentColor;
+}

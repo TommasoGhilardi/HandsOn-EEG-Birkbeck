@@ -4,7 +4,7 @@ Run after `jupyter lite build`:
 
     python scripts/apply_lite_theme.py dist
 
-It appends theme/devstart-light.css and theme/devstart-dark.css to the two
+It appends the DevStart palettes and shared editor and file-icon styles to the two
 built-in JupyterLab themes, adds the Outfit / Source Serif / JetBrains Mono
 import once, and names the site. Re-running is safe: the appended block is
 replaced, not duplicated.
@@ -47,8 +47,13 @@ def apply_theme(dist: Path, extension: str, source: Path) -> None:
         base = base[: base.index(MARKER)]
     if FONT_IMPORT.strip() not in base[:2000]:
         base = FONT_IMPORT + base
+    palette = source.read_text(encoding="utf-8")
+    shared_styles = "\n\n".join(
+        Path(path).read_text(encoding="utf-8").rstrip()
+        for path in ("theme/zenburn.css", "theme/file-icons.css")
+    )
     target.write_text(
-        base.rstrip() + "\n\n" + MARKER + "\n" + source.read_text(encoding="utf-8"),
+        f"{base.rstrip()}\n\n{MARKER}\n{palette.rstrip()}\n\n{shared_styles}\n",
         encoding="utf-8",
     )
 

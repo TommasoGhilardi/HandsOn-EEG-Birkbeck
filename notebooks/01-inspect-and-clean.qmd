@@ -72,6 +72,7 @@ import numpy as np
 mne.set_log_level("WARNING")
 
 filename = Path("data/local/auditory_oddball_64_raw.fif")
+# The kernel may start in the project folder or inside notebooks/.
 data_path = filename if filename.is_file() else Path("..") / filename
 if not data_path.is_file():
     raise FileNotFoundError(
@@ -95,6 +96,7 @@ the EEG itself.
 #| fig-cap: "Markers from the recording, 10–27 s. Only tone onsets and button presses are shown."
 #| fig-alt: "A timeline with grey standard tones and orange deviant tones on the top row, and blue button presses on the bottom row. A press follows each deviant."
 
+# Pick out the tones and button presses in this window.
 onsets = raw.annotations.onset - raw.first_time
 codes = raw.annotations.description
 in_window = (onsets >= 10) & (onsets <= 27)
@@ -102,6 +104,7 @@ standards = onsets[in_window & (codes == "STI101/1")]
 deviants = onsets[in_window & (codes == "STI101/2")]
 presses = onsets[in_window & np.isin(codes, ["STI102/256", "STI102/4096"])]
 
+# Draw tones on the upper row and button presses below.
 fig, ax = plt.subplots(figsize=(9, 2.15), layout="constrained")
 ax.vlines(standards, 0.84, 1.16, color="0.52", lw=2, label="Standard")
 ax.vlines(deviants, 0.84, 1.16, color="#B45D27", lw=3, label="Deviant")
@@ -148,7 +151,7 @@ print("Voltage (µV):", (one_second[:5] * 1e6).round(2))
 #| label: fig-one-second
 #| fig-alt: "One second of Fp2 in microvolts. The same 250 samples look nearly flat on a wide voltage scale and clearly vary on a tighter scale."
 
-one_second_uv = one_second * 1e6
+one_second_uv = one_second * 1e6  # Volts to microvolts
 center_uv = np.median(one_second_uv)
 span_uv = np.max(np.abs(one_second_uv - center_uv))
 fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.5), layout="constrained")
@@ -645,7 +648,7 @@ cleaner one. Watch what changes and what survives.
 filter_start, filter_stop = working.time_as_index([26, 30], use_rounding=True)
 before = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
 
-working.filter(l_freq=0.1, h_freq=30, picks="eeg", n_jobs=1)
+working.filter(l_freq=0.1, h_freq=30, picks="eeg", n_jobs=1)  # Leave the eye channels alone.
 after = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
 ```
 
@@ -673,6 +676,7 @@ average — which is exactly why we identified them first.
 ```{python}
 #| label: apply-average-reference
 
+# Keep the list for ICA, which we fit on measured channels only.
 good_channels = [name for name in eeg_names if name not in working.info["bads"]]
 working.set_eeg_reference("average")
 ```
@@ -690,7 +694,7 @@ an estimate where we otherwise have unusable data.
 ```{python}
 #| label: interpolate-bads
 
-repaired_channels = working.info["bads"].copy()
+repaired_channels = working.info["bads"].copy()  # Remember the names before clearing the flags.
 working.interpolate_bads(reset_bads=True)
 print("Interpolated:", repaired_channels)
 ```
@@ -787,6 +791,7 @@ without making a selection.
 ```{python}
 #| label: annotate-motion
 
+# Start with the worked example; replace it if you drew your own intervals.
 motion_starts = np.array([62.86, 73.06, 84.06, 88.58])
 motion_ends = np.array([63.74, 73.94, 84.94, 89.46])
 
@@ -800,6 +805,7 @@ if "motion_view" in globals():
     else:
         print("No intervals drawn; using the worked example.")
 
+# Replace any previous movement annotations so rerunning doesn't duplicate them.
 old_motion = np.flatnonzero(working.annotations.description == "BAD_motion")
 working.annotations.delete(old_motion)
 working.annotations.append(
@@ -1030,6 +1036,7 @@ check what the fit does to an example it didn't train on.
 ```{python}
 #| label: fit-ica
 
+# Keep VEOG for comparison, but fit ICA on EEG only.
 ica_input = working.copy().pick(good_channels + ["VEOG"])
 ica_fit = ica_input.copy().filter(l_freq=1, h_freq=None, picks="eeg")
 ica = mne.preprocessing.ICA(n_components=15, random_state=97, max_iter=500)

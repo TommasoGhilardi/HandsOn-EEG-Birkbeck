@@ -12,7 +12,8 @@ download the runtime, packages, and recording. If the interactive plot fails,
 try `notebooks/00-lite-check.ipynb` to check the browser kernel and widget
 separately.
 
-For Zenburn code colours, choose **Settings → Theme → JupyterLab Dark**.
+Code cells use Zenburn in both themes. Switch the surrounding interface under
+**Settings → Theme**.
 
 ## Publish the browser version
 
