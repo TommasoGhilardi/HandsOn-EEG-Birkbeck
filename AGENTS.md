@@ -56,31 +56,26 @@ Earlier datasets are archive material under `old/`.
   the crop. One deviant lacks the full −0.2 to +0.6 s epoch. The ERP
   example uses `CP1`.
 
-## Files, verification, and Binder
+## Files and verification
 
-The repository has two hosts for the same lesson. `main` is the browser
-version: GitHub Actions builds a JupyterLite site from `notebooks/` and
-`data/` and publishes it on GitHub Pages. `binder` is the Binder version,
-with `binder/environment.yml`, `binder/postBuild`, and the image-caching
-workflow. Notebook 1 starts with a guarded setup cell that only acts when
-`sys.platform == "emscripten"`: it installs MNE with `%pip` and fetches the
-FIF from the published site, so the rest of the notebook is host-agnostic.
+On `main`, GitHub Actions builds a JupyterLite site from the two student-facing
+notebooks and the teaching FIF and publishes it on GitHub Pages. Notebook 1
+installs its WebAssembly-compatible Python dependencies through `piplite`
+when running in a browser. `environment.yml` sets up local JupyterLab and
+Quarto rendering.
 
 `notebooks/01-inspect-and-clean.qmd` is the source of truth for Notebook 1.
 It writes `data/local/auditory_oddball_64_clean_raw.fif` when run in
 Jupyter. `notebooks/eeg-hands-on.qmd` is the ignored older all-in-one starter; use
 its epoching and ERP cells as material for Notebook 2. Use `quarto convert`
 to make the matching notebooks and `quarto render` for worked HTML.
-`binder/environment.yml` includes ipympl for the interactive MNE browser
+The environment includes ipympl for the interactive MNE browser
 in JupyterLab. Students mark movement intervals on a browser copy, then
 transfer them to the working data. Test notebooks from their own
 directory. The HTML keeps static plots with worked selections.
 
 The publication target is
 [`TommasoGhilardi/HandsOn-EEG-Birkbeck`](https://github.com/TommasoGhilardi/HandsOn-EEG-Birkbeck).
-The teaching FIF is tracked so Binder sessions work; `old/` and the rest of
+The teaching FIF is tracked so JupyterLite can serve it; `old/` and the rest of
 `data/local/` stay ignored. Redistribution terms for the FieldTrip recording
-and the participant's age should still be confirmed with the source. The
-Binder link targets Notebook 1; it has not been verified live yet. The first
-public launch should confirm the build, then a cold session should run all
-cells of `notebooks/01-inspect-and-clean.ipynb`.
+and the participant's age should still be confirmed with the source.

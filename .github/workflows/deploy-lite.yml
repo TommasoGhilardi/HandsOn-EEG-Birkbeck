@@ -32,6 +32,8 @@ jobs:
           pip install \
             "jupyterlite-core>=0.8,<0.9" \
             "jupyterlite-pyodide-kernel>=0.8,<0.9" \
+            "ipympl==0.9.8" \
+            jupyterlab-widgets \
             jupyter-server
 
       - name: Stage the site contents
@@ -41,13 +43,27 @@ jobs:
           cp notebooks/01-inspect-and-clean.ipynb site/notebooks/
           cp data/README.md site/data/
           cp data/local/auditory_oddball_64_raw.fif site/data/local/
+          # Use the browser kernel by default in the published notebooks.
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          for path in Path("site/notebooks").glob("*.ipynb"):
+              notebook = json.loads(path.read_text(encoding="utf-8"))
+              notebook["metadata"]["kernelspec"] = {
+                  "display_name": "Python (Pyodide)",
+                  "language": "python",
+                  "name": "python",
+              }
+              path.write_text(json.dumps(notebook, ensure_ascii=False), encoding="utf-8")
+          PY
 
       - name: Build the site
         run: |
           python -m jupyter lite --version
           python -m jupyter lite build --contents site --output-dir dist
-          du -sh dist
-          ls dist | head
+          test -f dist/files/notebooks/01-inspect-and-clean.ipynb
+          test -f dist/files/data/local/auditory_oddball_64_raw.fif
 
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -60,5 +76,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4

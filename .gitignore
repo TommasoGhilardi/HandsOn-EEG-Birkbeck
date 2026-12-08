@@ -4,7 +4,7 @@
 /notebooks/eeg-hands-on.ipynb
 *.fif
 
-# The teaching recording is tracked so Binder sessions have it. Everything
+# The teaching recording is tracked so JupyterLite can serve it. Everything
 # else in data/local is rebuilt by the lesson or by scripts/prepare_data.py.
 !/data/local/auditory_oddball_64_raw.fif
 

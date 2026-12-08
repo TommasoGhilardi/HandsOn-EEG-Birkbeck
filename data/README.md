@@ -50,7 +50,7 @@ also repaired with ICA on a copy (route 2). The lesson provides worked
 intervals for the HTML report.
 
 `local/auditory_oddball_64_raw.fif` is tracked in this repository so that a
-Binder session can run the lesson; the BrainVision inputs and the earlier
+JupyterLite can serve the recording; the BrainVision inputs and the earlier
 archives stay out of Git. Redistribution terms for the recording and the
 participant's age still need confirming with the source.
 
