@@ -49,20 +49,11 @@ the difference comes from each of those things.
 ### Where's the data?
 
 The lesson needs one file: `auditory_oddball_64_raw.fif`. Look under
-`data` → `local` in the JupyterLite file browser. Python runs in your
-browser, and the first cell may take a moment while it loads the packages.
+`data` → `local` in the JupyterLite file browser. The site loads the
+Python packages when the kernel starts, so there's no installation cell.
 
 ```{python}
 #| label: setup
-
-import sys
-
-IN_BROWSER = sys.platform == "emscripten"
-
-if IN_BROWSER:
-    import piplite
-
-    await piplite.install(["mne==1.13.2", "scikit-learn", "ipympl==0.9.8"])
 
 import ipympl
 ```

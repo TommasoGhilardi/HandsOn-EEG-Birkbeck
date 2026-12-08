@@ -59,9 +59,9 @@ Earlier datasets are archive material under `old/`.
 ## Files and verification
 
 On `main`, GitHub Actions builds a JupyterLite site from the two student-facing
-notebooks and the teaching FIF and publishes it on GitHub Pages. Notebook 1
-installs its WebAssembly-compatible Python dependencies through `piplite`
-when running in a browser. `environment.yml` sets up local JupyterLab and
+notebooks and the teaching FIF and publishes it on GitHub Pages. The build
+locks the browser Python dependencies and preloads them when Pyodide starts.
+`environment.yml` sets up local JupyterLab and
 Quarto rendering.
 
 `notebooks/01-inspect-and-clean.qmd` is the source of truth for Notebook 1.

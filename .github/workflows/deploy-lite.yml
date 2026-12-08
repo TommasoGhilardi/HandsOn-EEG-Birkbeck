@@ -30,8 +30,8 @@ jobs:
       - name: Install JupyterLite
         run: |
           pip install \
-            "jupyterlite-core>=0.8,<0.9" \
-            "jupyterlite-pyodide-kernel>=0.8,<0.9" \
+            "jupyterlite-core==0.8.8" \
+            "jupyterlite-pyodide-kernel[lock]==0.8.8" \
             "ipympl==0.9.8" \
             jupyterlab-widgets \
             jupyter-server
@@ -61,7 +61,14 @@ jobs:
       - name: Build the site
         run: |
           python -m jupyter lite --version
-          python -m jupyter lite build --contents site --output-dir dist
+          python -m jupyter lite build --contents site --output-dir dist \
+            --pyodide-lock \
+            --pyodide-lock-specs "mne==1.13.2" \
+            --pyodide-lock-specs "ipympl==0.9.8" \
+            --pyodide-lock-prefetch mne \
+            --pyodide-lock-prefetch ipympl \
+            --pyodide-lock-prefetch scikit-learn
+          test -f dist/static/pyodide-lock/pyodide-lock.json
           test -f dist/files/notebooks/01-inspect-and-clean.ipynb
           test -f dist/files/data/local/auditory_oddball_64_raw.fif
 
