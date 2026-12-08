@@ -43,7 +43,11 @@ jobs:
           cp data/local/auditory_oddball_64_raw.fif site/data/local/
 
       - name: Build the site
-        run: jupyter lite build --contents site --output-dir dist
+        run: |
+          python -m jupyter lite --version
+          python -m jupyter lite build --contents site --output-dir dist
+          du -sh dist
+          ls dist | head
 
       - uses: actions/upload-pages-artifact@v3
         with:
