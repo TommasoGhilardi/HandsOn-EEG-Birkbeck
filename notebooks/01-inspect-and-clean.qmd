@@ -4,8 +4,9 @@ subtitle: "Birkbeck · From the oddball task to a cleaned EEG recording"
 jupyter: python3
 ---
 
-[Open Notebook 1 in Binder](https://mybinder.org/v2/gh/TommasoGhilardi/HandsOn-EEG-Birkbeck/HEAD?urlpath=lab/tree/notebooks/01-inspect-and-clean.ipynb)
-· The live notebook needs `auditory_oddball_64_raw.fif` in the session.
+[Open in your browser](https://tommasoghilardi.github.io/HandsOn-EEG-Birkbeck/lab/index.html?path=notebooks/01-inspect-and-clean.ipynb)
+· [Open on Binder](https://mybinder.org/v2/gh/TommasoGhilardi/HandsOn-EEG-Birkbeck/binder?urlpath=lab/tree/notebooks/01-inspect-and-clean.ipynb)
+· Both sessions need `auditory_oddball_64_raw.fif`, which ships with the repository.
 
 Welcome to the first EEG tutorial! We'll open a real recording in
 **MNE**, find a blink, and figure out which bits of the signal we'd
@@ -49,13 +50,44 @@ the difference comes from each of those things.
 
 ### Where's the data?
 
-You'll need one file: `auditory_oddball_64_raw.fif`. In JupyterLab, look
-in the file browser for `data` → `local`. That's where the practical
-expects the file. If you've been given a copy separately, put it there.
-If Jupyter says it can't find the file, check that folder first.
+The lesson needs one file: `auditory_oddball_64_raw.fif`. It ships with the
+repository under `data` → `local`, so on Binder or on your own machine there is
+nothing to download. If you are running this somewhere else and the file is
+missing, the error will say so — `data/README.md` explains what it should be.
 
-Let's open it. MNE calls the continuous recording `raw`, so that's what
-we'll call it here too.
+The next cell is setup. On a normal Python kernel it does nothing. In a browser
+kernel it installs MNE and fetches the recording, which takes a minute the first
+time. Everything after that is the same in both places.
+
+```{python}
+#| label: setup
+
+import sys
+
+IN_BROWSER = sys.platform == "emscripten"
+
+if IN_BROWSER:
+    %pip install -q mne ipympl
+
+    from pathlib import Path
+
+    import pyodide.http
+
+    browser_data = Path("data/local/auditory_oddball_64_raw.fif")
+    browser_data.parent.mkdir(parents=True, exist_ok=True)
+    if not browser_data.is_file():
+        url = (
+            "https://tommasoghilardi.github.io/HandsOn-EEG-Birkbeck/files/"
+            "data/local/auditory_oddball_64_raw.fif"
+        )
+        response = await pyodide.http.pyfetch(url)
+        browser_data.write_bytes(await response.bytes())
+    print(f"Browser session ready: {browser_data.stat().st_size / 2**20:.1f} MiB")
+else:
+    print("Desktop or Binder session.")
+```
+
+Let's open the recording. MNE calls it `raw`, so that's what we'll call it too.
 
 ```{python}
 #| label: load-data
