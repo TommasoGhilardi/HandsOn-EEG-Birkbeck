@@ -98,6 +98,26 @@
   --jp-code-font-family: 'JetBrains Mono', monospace;
 }
 
+/* Map Quarto's Zenburn palette to JupyterLab's live code-cell editor. */
+.jp-Notebook .jp-CodeCell {
+  --jp-cell-editor-background: #303030;
+  --jp-mirror-editor-variable-color: #cccccc;
+  --jp-mirror-editor-variable-2-color: #dfdfbf;
+  --jp-mirror-editor-variable-3-color: #dfdfbf;
+  --jp-mirror-editor-property-color: #dfdfbf;
+  --jp-mirror-editor-keyword-color: #f0dfaf;
+  --jp-mirror-editor-builtin-color: #efef8f;
+  --jp-mirror-editor-def-color: #efef8f;
+  --jp-mirror-editor-comment-color: #7f9f7f;
+  --jp-mirror-editor-string-color: #cc9393;
+  --jp-mirror-editor-string-2-color: #dca3a3;
+  --jp-mirror-editor-number-color: #dcdccc;
+  --jp-mirror-editor-atom-color: #dca3a3;
+  --jp-mirror-editor-operator-color: #f0efd0;
+  --jp-mirror-editor-punctuation-color: #f0efd0;
+  --jp-mirror-editor-bracket-color: #cccccc;
+}
+
 /* Selected cell and prompt cues in teal, not the default grey. */
 .jp-Notebook .jp-Cell.jp-mod-active .jp-InputPrompt {
   color: #2dd4bf;
