@@ -4,8 +4,9 @@ name: Cache the Binder image
 # Runs on mybinder.org's infrastructure; no registry secrets are needed.
 
 on:
+  workflow_dispatch:
   push:
-    branches: [main]
+    branches: [binder]
     paths:
       - "binder/**"
       - "notebooks/**"
