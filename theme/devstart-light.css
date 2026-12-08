@@ -1,0 +1,107 @@
+/* DevStart light palette for JupyterLite.
+   Appended to @jupyterlab/theme-light-extension by scripts/apply_lite_theme.py.
+   Tokens come from bookup.scss (sections 2 and 3). */
+
+:root {
+  /* Surfaces: page, panels, hover, borders, deep */
+  --jp-layout-color0: #ffffff;
+  --jp-layout-color1: #fafcfc;
+  --jp-layout-color2: #f1f5f5;
+  --jp-layout-color3: #e6eeee;
+  --jp-layout-color4: #d9e3e3;
+  --jp-inverse-layout-color0: #1a2634;
+  --jp-inverse-layout-color1: #24313f;
+  --jp-inverse-layout-color2: #4a5568;
+  --jp-inverse-layout-color3: #718096;
+
+  /* Text */
+  --jp-ui-font-color0: #16212e;
+  --jp-ui-font-color1: #1a2634;
+  --jp-ui-font-color2: #4a5568;
+  --jp-ui-font-color3: #718096;
+  --jp-content-font-color0: #1a2634;
+  --jp-content-font-color1: #24313f;
+  --jp-content-font-color2: #4a5568;
+  --jp-content-font-color3: #718096;
+  --jp-content-link-color: #007575;
+  --jp-content-link-color-hover: #00b3b3;
+  --jp-content-link-visited-color: #963697;
+
+  /* Borders */
+  --jp-border-color0: #d5dfdf;
+  --jp-border-color1: #e2e8f0;
+  --jp-border-color2: #edf2f7;
+
+  /* Brand: teal */
+  --jp-brand-color0: #005f5f;
+  --jp-brand-color1: #008080;
+  --jp-brand-color2: #00b3b3;
+  --jp-brand-color3: #e8f6f6;
+
+  /* Accent: purple */
+  --jp-accent-color0: #6b2370;
+  --jp-accent-color1: #963697;
+  --jp-accent-color2: #c17fc2;
+  --jp-accent-color3: #f5edf5;
+
+  /* Semantics */
+  --jp-error-color0: #a3324f;
+  --jp-error-color1: #c44569;
+  --jp-error-color2: #d97e97;
+  --jp-error-color3: #fbeef2;
+  --jp-warn-color0: #a8561a;
+  --jp-warn-color1: #d47023;
+  --jp-warn-color2: #e29a5f;
+  --jp-warn-color3: #fdf3ec;
+  --jp-success-color0: #226b46;
+  --jp-success-color1: #2d8f5e;
+  --jp-success-color2: #6cba90;
+  --jp-success-color3: #eef8f2;
+  --jp-info-color0: #20519c;
+  --jp-info-color1: #2d6bcf;
+  --jp-info-color2: #7ba3e2;
+  --jp-info-color3: #eef3fc;
+
+  /* Notebook and editor chrome */
+  --jp-cell-editor-background: #ffffff;
+  --jp-cell-editor-border-color: #e2e8f0;
+  --jp-cell-editor-active-border-color: #008080;
+  --jp-cell-editor-box-shadow: inset 0 0 0 1px #008080;
+  --jp-notebook-selected-cell: #e8f6f6;
+  --jp-notebook-multiselected-cell: rgba(0, 128, 128, 0.08);
+  --jp-notebook-placeholder-cell-background-color: #f5f9f9;
+  --jp-rendermime-error-background: #fbeef2;
+  --jp-rendermime-table-row-background: #ffffff;
+  --jp-rendermime-table-row-hover-background: #f1f9f9;
+
+  /* Toolbar and inputs */
+  --jp-toolbar-background: #ffffff;
+  --jp-toolbar-border-color: #e2e8f0;
+  --jp-toolbar-box-shadow: 0 1px 0 #e2e8f0;
+  --jp-input-background: #ffffff;
+  --jp-input-border-color: #e2e8f0;
+  --jp-input-active-border-color: #008080;
+  --jp-input-active-box-shadow-color: rgba(0, 128, 128, 0.15);
+
+  /* Scrollbars and elevation */
+  --jp-scrollbar-background-color: transparent;
+  --jp-scrollbar-thumb-color: #c9d6d6;
+  --jp-scrollbar-thumb-hover-color: #a9bdbd;
+  --jp-shadow-ambient-color: rgba(16, 24, 40, 0.06);
+  --jp-shadow-penumbra-color: rgba(16, 24, 40, 0.05);
+  --jp-shadow-umbra-color: rgba(16, 24, 40, 0.05);
+
+  /* Shape and type */
+  --jp-border-radius: 6px;
+  --jp-ui-font-family: 'Outfit', system-ui, sans-serif;
+  --jp-content-font-family: 'Source Serif 4', Georgia, serif;
+  --jp-code-font-family: 'JetBrains Mono', monospace;
+}
+
+/* Selected cell and prompt cues in teal, not the default grey. */
+.jp-Notebook .jp-Cell.jp-mod-active .jp-InputPrompt {
+  color: #008080;
+}
+.jp-Notebook .jp-Cell.jp-mod-selected {
+  box-shadow: inset 3px 0 0 #008080;
+}
