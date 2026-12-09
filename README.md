@@ -1,15 +1,17 @@
 # EEG hands-on · Birkbeck
 
-A short practical on a real EEG recording, in three notebooks: the oddball
-task and the raw data, cleaning, and a first event-related potential.
+A short practical on a real EEG recording, in three parts: the oddball task
+and the raw data, cleaning, and a first event-related potential.
 
-The sources are `notebooks/*.qmd`. The student notebooks are the matching
-`.ipynb` files, converted from them with `quarto convert` and
-`scripts/polish_notebook.py`.
+- `Quarto/` — the editable `.qmd` sources; rendered pages go to `Quarto/Reports/`.
+- `Notebooks/` — the student `.ipynb` files, served by JupyterLite.
+- `Data/` — the teaching recording.
 
-To build the browser edition and serve it locally:
+Convert a changed source, then build and serve the browser edition:
 
 ```bash
+quarto convert Quarto/01-introduction.qmd -o Notebooks/01-introduction.ipynb
+python scripts/polish_notebook.py Notebooks/01-introduction.ipynb
 python -m pip install -r requirements-lite.txt
 python scripts/build_lite.py
 python -m http.server 8000 --directory dist

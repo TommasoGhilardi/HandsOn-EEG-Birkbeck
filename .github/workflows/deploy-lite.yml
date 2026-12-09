@@ -32,7 +32,7 @@ jobs:
 
       - name: Check notebook Markdown
         run: |
-          for notebook in notebooks/0[123]-*.ipynb; do
+          for notebook in Notebooks/0[123]-*.ipynb; do
             python scripts/polish_notebook.py --check "$notebook"
           done
 
@@ -42,10 +42,10 @@ jobs:
       - name: Check the build
         run: |
           test -f dist/static/pyodide-lock/pyodide-lock.json
-          test -f dist/files/notebooks/01-introduction.ipynb
-          test -f dist/files/notebooks/02-cleaning.ipynb
-          test -f dist/files/notebooks/03-erp.ipynb
-          test -f dist/files/data/local/auditory_oddball_64_raw.fif
+          test -f dist/files/Notebooks/01-introduction.ipynb
+          test -f dist/files/Notebooks/02-cleaning.ipynb
+          test -f dist/files/Notebooks/03-erp.ipynb
+          test -f dist/files/Data/local/auditory_oddball_64_raw.fif
           test -d dist/extensions/jupyterlab-quarto
 
       - uses: actions/upload-pages-artifact@v3

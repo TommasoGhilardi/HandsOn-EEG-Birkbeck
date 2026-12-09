@@ -10,7 +10,7 @@ EEG separately for the two tones, and compare.
 
 ## Prepare the data
 
-Open the cleaned recording you saved in [Notebook 2](02-cleaning.ipynb).
+Open the cleaned recording you saved in Notebook 2.
 It has the same tone markers as the original, plus your `BAD_` annotations.
 We'll load the signal into memory now so MNE can cut many trials without
 going back to the file for each one.
@@ -26,7 +26,7 @@ import mne
 mne.set_log_level("WARNING")
 
 # The cleaned checkpoint written by the save cell in Notebook 2.
-clean_path = Path("../data/local/auditory_oddball_64_clean_raw.fif")
+clean_path = Path("../Data/local/auditory_oddball_64_clean_raw.fif")
 raw = mne.io.read_raw_fif(clean_path, preload=True)
 raw
 ```

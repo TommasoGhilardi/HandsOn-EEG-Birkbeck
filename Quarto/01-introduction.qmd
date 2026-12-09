@@ -70,7 +70,7 @@ or plot won't open, try `00-lite-check.ipynb`.
 
 ```{python}
 # The kernel starts in the notebooks/ folder, so the data sits one level up.
-raw = mne.io.read_raw_fif("../data/local/auditory_oddball_64_raw.fif")
+raw = mne.io.read_raw_fif("../Data/local/auditory_oddball_64_raw.fif")
 ```
 
 EEG data comes in many formats (EDF, BrainVision, EEGLAB, …). MNE supports
@@ -341,6 +341,6 @@ Two different problems need two different tools. A bad **channel** is
 flagged for the whole recording and can be repaired from its neighbours. A
 bad **moment** is marked as a time interval and can be rejected — or, if
 the pattern repeats, repaired. We'll reopen the same FIF in
-[Notebook 2](02-cleaning.ipynb) to try those choices. There's no new file
+Notebook 2 to try those choices. There's no new file
 to save at this stage.
 

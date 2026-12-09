@@ -4,8 +4,9 @@ Run from anywhere: paths are resolved from the repository root.
 
     python scripts/build_lite.py --output-dir dist
 
-The student notebooks are the committed ``.ipynb`` files. Convert a changed
-``.qmd`` first with ``quarto convert`` and ``scripts/polish_notebook.py``.
+The student notebooks are the committed ``.ipynb`` files in ``Notebooks/``.
+Convert a changed ``Quarto/*.qmd`` first with ``quarto convert`` and
+``scripts/polish_notebook.py``.
 """
 
 import argparse
@@ -19,16 +20,16 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent.parent
 CHAPTERS = ("01-introduction", "02-cleaning", "03-erp")
-RECORDING = Path("data/local/auditory_oddball_64_raw.fif")
+RECORDING = Path("Data/local/auditory_oddball_64_raw.fif")
 
 
 def stage_contents(contents: Path) -> None:
     """Copy the notebooks and the recording into a JupyterLite contents folder."""
-    notebooks = contents / "notebooks"
+    notebooks = contents / "Notebooks"
     notebooks.mkdir(parents=True)
     for chapter in CHAPTERS:
-        source = ROOT / "notebooks" / f"{chapter}.ipynb"
-        quarto_source = source.with_suffix(".qmd")
+        source = ROOT / "Notebooks" / f"{chapter}.ipynb"
+        quarto_source = ROOT / "Quarto" / f"{chapter}.qmd"
         if quarto_source.stat().st_mtime > source.stat().st_mtime:
             print(
                 f"warning: {source.name} is older than {quarto_source.name}; "
@@ -37,7 +38,7 @@ def stage_contents(contents: Path) -> None:
             )
         shutil.copy2(source, notebooks / source.name)
 
-    shutil.copy2(ROOT / "notebooks/00-lite-check.ipynb", notebooks)
+    shutil.copy2(ROOT / "Notebooks/00-lite-check.ipynb", notebooks)
     # The published notebooks should start the browser kernel.
     for notebook in notebooks.glob("*.ipynb"):
         document = json.loads(notebook.read_text(encoding="utf-8"))
@@ -48,9 +49,9 @@ def stage_contents(contents: Path) -> None:
         }
         notebook.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
 
-    data = contents / "data"
+    data = contents / "Data"
     (data / "local").mkdir(parents=True)
-    shutil.copy2(ROOT / "data/README.md", data)
+    shutil.copy2(ROOT / "Data/README.md", data)
     shutil.copy2(ROOT / RECORDING, data / "local")
 
 

@@ -1,0 +1,13 @@
+project:
+  type: default
+  output-dir: Reports
+
+execute:
+  warning: false
+
+format:
+  html:
+    embed-resources: true
+    page-layout: full
+    lightbox: true
+    toc: true

@@ -5,31 +5,31 @@
 A short, beginner-friendly EEG practical, published as a JupyterLite site and
 built from three student notebooks:
 
-1. `notebooks/01-introduction.qmd` — the auditory oddball task, MNE's `Raw`
+1. `Quarto/01-introduction.qmd` — the auditory oddball task, MNE's `Raw`
    object, channel types, the electrode layout and the trace browser.
-2. `notebooks/02-cleaning.qmd` — band-pass filtering, bad channels, the three
+2. `Quarto/02-cleaning.qmd` — band-pass filtering, bad channels, the three
    reference figures, interpolation, movement and blink annotations, optional
    ICA. Ends by saving a cleaned FIF.
-3. `notebooks/03-erp.qmd` — epoching, baseline correction, trial counts and a
+3. `Quarto/03-erp.qmd` — epoching, baseline correction, trial counts and a
    standard-versus-deviant ERP.
 
 Keep the conversational voice, short runnable cells and prediction questions.
-Notebook 2 writes `data/local/auditory_oddball_64_clean_raw.fif`; Notebook 3
+Notebook 2 writes `Data/local/auditory_oddball_64_clean_raw.fif`; Notebook 3
 reopens it, so run them in order in the same browser.
 
 ## Files
 
-- `notebooks/*.qmd` are the sources; `notebooks/*.ipynb` are the student
+- `Quarto/*.qmd` are the sources; `Notebooks/*.ipynb` are the student
   notebooks. Convert a changed source with `quarto convert`, then run
   `python scripts/polish_notebook.py <notebook>`. The script drops the YAML
   header and the `#|` cell options but keeps `:::` callout fences, which the
   bundled JupyterLab Quarto extension renders.
-- `notebooks/00-lite-check.ipynb` is a browser sanity check, not a lesson.
+- `Notebooks/00-lite-check.ipynb` is a browser sanity check, not a lesson.
 - `scripts/build_lite.py` stages the notebooks and the recording, builds the
   JupyterLite site and applies the theme. `python -m http.server 8000
   --directory dist` serves it.
 - `.github/workflows/deploy-lite.yml` publishes the site from `main` on push.
-- `data/README.md` documents the recording, its source and the event codes.
+- `Data/README.md` documents the recording, its source and the event codes.
   `scripts/prepare_data.py` rebuilds the teaching FIF from the BrainVision
   files kept in `old/fieldtrip-source/` plus `elec.mat`.
 - `old/` holds local archives and is ignored by Git. Earlier editions live in
@@ -37,7 +37,7 @@ reopens it, so run them in order in the same browser.
 
 ## The recording
 
-`data/local/auditory_oddball_64_raw.fif`: the first eight minutes at 250 Hz,
+`Data/local/auditory_oddball_64_raw.fif`: the first eight minutes at 250 Hz,
 64 measured EEG channels with BioSemi 64 names and measured positions, two EOG
 channels (`HEOG`, `VEOG`), and one set of annotations. The preparation bakes
 in four movement bumps, a dead channel (`FC5`) and a noisy channel (`P4`).
@@ -59,4 +59,4 @@ lock (`mne`, `ipympl`, `scikit-learn` and their dependencies) are available,
 so avoid adding dependencies or heavy optional packages. Interactive MNE
 figures are the main risk; the notebooks must fall back to worked selections
 (the four `BAD_motion` intervals) when the widget does not work. The notebooks
-read `../data/local/...`, because the kernel starts in `notebooks/`.
+read `../Data/local/...`, because the kernel starts in `Notebooks/`.

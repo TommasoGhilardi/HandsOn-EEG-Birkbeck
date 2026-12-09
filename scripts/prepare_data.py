@@ -122,7 +122,7 @@ def prepare_fieldtrip():
         "four unlabelled simulated motion artifacts for teaching\n"
         "64 EEG channels with 10-10 names and measured electrode positions"
     )
-    return eeg, ROOT / "data" / "local" / "auditory_oddball_64_raw.fif"
+    return eeg, ROOT / "Data" / "local" / "auditory_oddball_64_raw.fif"
 
 
 def save_verified(raw, destination):

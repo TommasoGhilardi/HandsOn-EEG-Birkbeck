@@ -25,7 +25,7 @@ import numpy as np
 mne.set_log_level("WARNING")
 
 # Same file as Notebook 1; the kernel starts in notebooks/.
-data_path = Path("../data/local/auditory_oddball_64_raw.fif")
+data_path = Path("../Data/local/auditory_oddball_64_raw.fif")
 raw = mne.io.read_raw_fif(data_path)
 working = raw.copy().load_data()
 onsets = raw.annotations.onset - raw.first_time
@@ -599,7 +599,6 @@ In JupyterLite, use the same browser and site for Notebook 3 so you can
 open the file you just saved.
 
 ```{python}
-#| eval: false
 clean_path = data_path.with_name("auditory_oddball_64_clean_raw.fif")
 working.info["description"] = (
     "Auditory oddball; EEG filtered 0.1–30 Hz and average-referenced "
@@ -611,7 +610,7 @@ print("Saved", clean_path)
 ```
 
 That's the checkpoint: a cleaned continuous recording with its bad
-intervals still marked. [Notebook 3](03-erp.ipynb) opens this file. You
+intervals still marked. Notebook 3 opens this file. You
 can go straight there if you're short on time.
 
 ## Optional: repair the blink with ICA
@@ -722,6 +721,6 @@ plt.show()
 
 You flagged bad channels before changing the reference, then marked bad
 moments with annotations. ICA gave us a different way to deal with a
-repeating artifact. In [Notebook 3](03-erp.ipynb) we'll see which trials
+repeating artifact. In Notebook 3 we'll see which trials
 survive when we cut up the recording you saved.
 
