@@ -42,6 +42,7 @@ jobs:
       - name: Check the build
         run: |
           test -f dist/static/pyodide-lock/pyodide-lock.json
+          test -f dist/files/Notebooks/00-start-here.ipynb
           test -f dist/files/Notebooks/01-introduction.ipynb
           test -f dist/files/Notebooks/02-cleaning.ipynb
           test -f dist/files/Notebooks/03-erp.ipynb

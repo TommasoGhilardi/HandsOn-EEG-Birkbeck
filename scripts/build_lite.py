@@ -20,6 +20,7 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent.parent
 CHAPTERS = ("01-introduction", "02-cleaning", "03-erp")
+WELCOME_NOTEBOOK = "00-start-here.ipynb"
 RECORDING = Path("Data/local/auditory_oddball_64_raw.fif")
 
 
@@ -39,6 +40,7 @@ def stage_contents(contents: Path) -> None:
         shutil.copy2(source, notebooks / source.name)
 
     shutil.copy2(ROOT / "Notebooks/00-lite-check.ipynb", notebooks)
+    shutil.copy2(ROOT / "Notebooks" / WELCOME_NOTEBOOK, notebooks)
     # The published notebooks should start the browser kernel.
     for notebook in notebooks.glob("*.ipynb"):
         document = json.loads(notebook.read_text(encoding="utf-8"))
@@ -85,6 +87,14 @@ def main() -> None:
         [sys.executable, str(ROOT / "scripts/apply_lite_theme.py"), str(output)],
         cwd=ROOT,
         check=True,
+    )
+    welcome_url = f"./lab/index.html?path=Notebooks/{WELCOME_NOTEBOOK}"
+    (output / "index.html").write_text(
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        '<script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">{}</script>\n'
+        f'<title>Birkbeck EEG</title>\n<meta http-equiv="refresh" content="0; url={welcome_url}">\n'
+        f'</head>\n<body><a href="{welcome_url}">Start the Birkbeck EEG practical</a></body>\n</html>\n',
+        encoding="utf-8",
     )
 
 
