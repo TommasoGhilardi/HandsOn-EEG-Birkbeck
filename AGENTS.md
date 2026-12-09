@@ -25,6 +25,10 @@ reopens it, so run them in order in the same browser.
   header and the `#|` cell options but keeps `:::` callout fences, which the
   bundled JupyterLab Quarto extension renders.
 - `Notebooks/00-lite-check.ipynb` is a browser sanity check, not a lesson.
+- `Quarto/Reports/` holds the rendered HTML pages. Rebuild them with
+  `quarto render Quarto` from the repository root. Rendering executes the
+  notebooks, so Notebook 2 writes the cleaned FIF and Notebook 3 can read it.
+  The interactive browser cells stay unexecuted (`#| eval: false`).
 - `scripts/build_lite.py` stages the notebooks and the recording, builds the
   JupyterLite site and applies the theme. `python -m http.server 8000
   --directory dist` serves it.
