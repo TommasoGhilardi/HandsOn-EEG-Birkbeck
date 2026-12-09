@@ -1,13 +1,56 @@
 /*-- scss:defaults --*/
-/* ══════════════════════════════════════════════════════════════
-   DevStart — Modernized Quarto Theme
-   Matches the devstart.org landing page design system
-   ══════════════════════════════════════════════════════════════ */
+/* ══════════════════════════════════════════════════════════════════════════
+   DevStart · shared Quarto theme — LIGHT
+   ------------------------------------------------------------------------
+   One theme for every DevStart module, so tutorials that live in different
+   repositories still look like one website. The dark twin is
+   `bookup_dark.scss`; it has the same sections in the same order, so a diff
+   of the two files shows only the values that genuinely differ.
 
-// ── Import Google Fonts (Outfit + Source Serif 4 + JetBrains Mono) ──
+   Contents
+   --------
+   §1  Fonts
+   §2  Bootstrap variables        Sass, read when Quarto builds the theme
+   §3  Design tokens              CSS custom properties on :root
+   §4  Global                     body, headings, links, selection
+   §5  Scrollbars
+   §6  Buttons
+   §7  Navbar                     floating teal bar, dropdowns, theme toggle
+   §8  Sidebar                    card, links, section headers, drawer
+   §9  Table of contents
+   §10 Code                       inline, blocks, cell output
+   §11 Callouts
+   §12 Tables
+   §13 Figures and images
+   §14 Cards                      custom, listing, profile, info box
+   §15 Tabs
+   §16 Breadcrumbs
+   §17 Search results
+   §18 Footer and page navigation
+   §19 Utilities
+
+   House rules
+   -----------
+   • Every component is styled in one place. Change the value there, not in
+     a second override block somewhere further down.
+   • `!important` is used only where a rule has to beat a Quarto or Bootstrap
+     default — never to outrank another rule in this file.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+
+/* ── §1 Fonts ─────────────────────────────────────────────────────────────
+   Outfit for interface and headings, Source Serif 4 for long prose,
+   JetBrains Mono for code. Served by Google Fonts; the local fallbacks in
+   §2 keep the page readable when the network is unavailable. */
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap');
 
-// ── Bootstrap brand colors ──
+
+/* ── §2 Bootstrap variables ───────────────────────────────────────────────
+   Read by Quarto when it compiles Bootstrap. `!default` means "use this
+   unless something else already set it", so these are starting points
+   rather than hard locks. */
+
+// Brand colours
 $primary:   #008080 !default;   // teal
 $secondary: #963697 !default;   // purple
 $success:   #2d8f5e !default;
@@ -15,16 +58,16 @@ $info:      #2d6bcf !default;
 $warning:   #d47023 !default;
 $danger:    #c44569 !default;
 
-// ── Body / surfaces ──
+// Page surfaces
 $body-bg:    #fafcfc !default;
 $body-color: #1a2634 !default;
 
-// ── Fonts ──
+// Font stacks
 $font-family-sans-serif: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif !default;
 $font-family-serif:      'Source Serif 4', Georgia, serif !default;
 $font-family-monospace:  'JetBrains Mono', 'Fira Mono', Menlo, monospace !default;
 
-// ── Type scale ──
+// Type scale
 $font-size-root: 16px;
 $font-weight-base: 400;
 $line-height-base: 1.65;
@@ -38,20 +81,23 @@ $headings-font-weight: 700;
 $headings-line-height: 1.25;
 $headings-letter-spacing: -0.02em;
 
-// ── Borders / radii ──
+// Corner radii
 $border-radius:    10px;
 $border-radius-sm: 6px;
 $border-radius-lg: 16px;
 
-// ── Layout grid ──
+// Layout grid
 $grid-sidebar-width:       320px;
 $grid-body-width:          950px;
 $grid-margin-width:        300px;
 $grid-column-gutter-width: 1.5rem;
 
-/*------------------------------------------------------------*/
-/* CSS custom properties (light + dark)                       */
-/*------------------------------------------------------------*/
+
+/* ── §3 Design tokens ─────────────────────────────────────────────────────
+   Every colour and shadow the rules below refer to. Keeping them here means
+   the dark theme only has to restate the values that change.
+   This block stays in the defaults section on purpose: Quarto emits it
+   before the rules, and the cascade depends on that. */
 :root {
   /* Brand palette */
   --teal:        #008080;
@@ -83,8 +129,10 @@ $grid-column-gutter-width: 1.5rem;
   --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
   --shadow-md: 0 2px 8px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.06);
   --shadow-lg: 0 4px 12px rgba(0,0,0,0.05), 0 16px 40px rgba(0,0,0,0.08);
+  /* Shared soft elevation for the floating sidebar and navbar cards */
+  --shadow-float: 0 1px 2px rgba(16,24,40,0.05), 0 8px 20px rgba(16,24,40,0.10);
 
-  /* Bootstrap link bridges */
+  /* Bridges to Bootstrap's own custom properties */
   --bs-body-font-family: 'Outfit', system-ui, sans-serif;
   --bs-body-font-weight: 400;
   --bs-link-color-rgb: 0, 128, 128;
@@ -99,7 +147,7 @@ $grid-column-gutter-width: 1.5rem;
   --sidebar-input-border: #e2e8f0;
   --sidebar-form-bg:      transparent;
 
-  /* TOC */
+  /* Table of contents */
   --toc-border-color:      #edf2f7;
 
   /* Code */
@@ -107,7 +155,7 @@ $grid-column-gutter-width: 1.5rem;
   --bs-code-bg:    #f4f0fa;
   --hl-code-comments: #718096;
 
-  /* Header / footer */
+  /* Header and footer */
   --header-footer-border: #e2e8f0;
 
   /* Tables */
@@ -139,8 +187,9 @@ $grid-column-gutter-width: 1.5rem;
 }
 
 /*-- scss:rules --*/
+
 /* ══════════════════════════════════════════════════════════════
-   GLOBAL
+   §4 · GLOBAL — body, headings, links
    ══════════════════════════════════════════════════════════════ */
 body {
   font-family: var(--bs-body-font-family);
@@ -148,7 +197,9 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
   font-weight: 400;
-  line-height: 1.65;
+  /* Tighter than Bootstrap's 1.65: tutorial prose is long, and the extra
+     leading made paragraphs feel disconnected. */
+  line-height: 1.5 !important;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
@@ -159,10 +210,10 @@ h1, h2, h3, h4, h5, h6 {
   color: var(--text);
 }
 
-h1 { margin-top: 3rem;   margin-bottom: 1.25rem; clear: both; }
-h2 { margin-top: 2.8rem; margin-bottom: 1rem;    clear: both; }
-h3 { margin-top: 2.2rem; margin-bottom: 0.85rem; }
-h4, h5, h6 { margin-top: 1.8rem; margin-bottom: 0.75rem; }
+h1 { margin-top: 1.8rem !important; margin-bottom: 0.8rem !important; clear: both; }
+h2 { margin-top: 1.6rem !important; margin-bottom: 0.7rem !important; clear: both; }
+h3 { margin-top: 1.3rem !important; margin-bottom: 0.55rem !important; }
+h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
 
 strong, b { font-weight: 600 !important; }
 
@@ -178,8 +229,9 @@ a:hover { color: var(--teal-light); }
   color: inherit;
 }
 
+
 /* ══════════════════════════════════════════════════════════════
-   MODERN SCROLLBAR
+   §5 · SCROLLBARS
    ══════════════════════════════════════════════════════════════ */
 ::-webkit-scrollbar { height: 8px; width: 8px; }
 ::-webkit-scrollbar-track {
@@ -193,8 +245,9 @@ a:hover { color: var(--teal-light); }
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--accent-purple); }
 
+
 /* ══════════════════════════════════════════════════════════════
-   BUTTONS — modern, rounded, soft shadow, hover lift
+   §6 · BUTTONS — rounded, soft shadow, slight lift on hover
    ══════════════════════════════════════════════════════════════ */
 .btn {
   display: inline-flex;
@@ -254,18 +307,174 @@ a:hover { color: var(--teal-light); }
   transform: translateY(-1px);
 }
 
+
 /* ══════════════════════════════════════════════════════════════
-   SIDEBAR & NAVIGATION — floating card style
+   §7 · NAVBAR — floating teal bar, dropdowns, theme toggle
+
+   Two layers live here. First the quiet defaults for every header and
+   footer surface, then the floating teal bar that Quarto actually renders
+   at the top of the page. The bar wins on specificity (`#quarto-header >
+   .navbar`), not on being written later.
    ══════════════════════════════════════════════════════════════ */
 
-/* Make the sidebar container look like a floating card */
+/* Default surfaces */
+.navbar,
+.quarto-navbar,
+header.quarto-header,
+nav.navbar {
+  background: var(--bg-alt) !important;
+  border-bottom: 1px solid var(--border-light) !important;
+  color: var(--text) !important;
+}
+
+.navbar-brand,
+.navbar .navbar-brand,
+.navbar-title,
+.navbar a,
+.navbar .nav-link,
+.navbar-nav .nav-link {
+  color: var(--text) !important;
+}
+.navbar a:hover,
+.navbar .nav-link:hover {
+  color: var(--teal) !important;
+}
+
+/* The slim secondary bar on narrow screens (hamburger + title + search) */
+.quarto-secondary-nav,
+.quarto-secondary-nav-title,
+.quarto-secondary-nav .quarto-btn-toggle,
+nav.quarto-secondary-nav {
+  background: var(--bg-alt) !important;
+  color: var(--text) !important;
+  border-bottom: 1px solid var(--border-light) !important;
+}
+.quarto-secondary-nav a,
+.quarto-secondary-nav .quarto-secondary-nav-title {
+  color: var(--text) !important;
+}
+.quarto-secondary-nav button,
+.quarto-secondary-nav .quarto-btn-toggle {
+  color: var(--text) !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+/* The floating bar itself */
+#quarto-header {
+  padding: 0.6rem 1.1rem 0;          /* top gap + left/right gutters */
+  background: transparent !important;
+  border-bottom: none !important;
+  color: var(--text) !important;
+}
+#quarto-header > .navbar {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  /* Brand teal, matching the logo; deep enough for white text in both themes */
+  background: #00807f !important;
+  box-shadow: var(--shadow-float);
+  min-height: 52px;                   /* slim */
+  padding: 0.2rem 0.5rem;
+}
+#quarto-header .navbar-container { padding-inline: 0.7rem; }
+
+/* White foreground on the teal bar (beats the theme's dark defaults) */
+#quarto-header .navbar a,
+#quarto-header .navbar a:hover,
+#quarto-header .navbar .navbar-brand,
+#quarto-header .navbar .navbar-title,
+#quarto-header .navbar .navbar-nav .nav-link,
+#quarto-header .navbar .quarto-navigation-tool,
+#quarto-header .navbar .quarto-search-button,
+#quarto-header .navbar .navbar-toggler {
+  color: #ffffff !important;
+}
+#quarto-header .navbar-nav .nav-link {
+  padding: 0.35rem 0.8rem;
+  margin: 0 0.1rem;
+  border-radius: 8px;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+#quarto-header .navbar-nav .nav-link:hover,
+#quarto-header .navbar-nav .nav-link.active {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+#quarto-header .navbar-toggler { border: none; }
+
+/* Dropdown menus stay light cards, so their text stays readable */
+#quarto-header .dropdown-menu {
+  background: var(--bg-alt) !important;
+  border: 1px solid rgba(0, 128, 128, 0.30);
+  border-radius: 12px;
+  box-shadow: 0 10px 24px -6px rgba(16, 24, 40, 0.16);
+  margin-top: 0.5rem;
+  padding: 0.35rem;
+}
+#quarto-header .dropdown-menu a.dropdown-item,
+#quarto-header .dropdown-item {
+  color: var(--text) !important;
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+}
+#quarto-header .dropdown-menu .dropdown-item:hover,
+#quarto-header .dropdown-menu .dropdown-item:focus {
+  background: var(--teal-mist) !important;
+  color: var(--teal) !important;
+}
+
+/* Content offset for the floating bar (Quarto's default is 64px) */
+body.nav-fixed { padding-top: 76px !important; }
+
+/* On mobile the secondary bar becomes a slim, quiet strip below the navbar */
+@media (max-width: 991.98px) {
+  #quarto-header .quarto-secondary-nav {
+    background: var(--bg-alt) !important;
+    border: 1px solid var(--border-light) !important;
+    border-bottom: none !important;
+    border-radius: 10px;
+    box-shadow: none !important;
+    margin-top: 0.4rem;
+    padding: 0.1rem 0.5rem;
+  }
+  #quarto-header .quarto-secondary-nav .btn,
+  #quarto-header .quarto-secondary-nav .quarto-btn-toggle {
+    padding: 0.25rem 0.4rem !important;
+    line-height: 1.2;
+  }
+  #quarto-header .quarto-secondary-nav .quarto-page-breadcrumbs {
+    font-size: 0.82rem;
+  }
+  body.nav-fixed { padding-top: 112px !important; }  /* navbar + slim strip */
+}
+
+/* Theme toggle icon. Quarto exposes no YAML option for the glyph, so it is
+   replaced here: moon while the light theme is active, sun while dark is.
+   Both are drawn in white to sit on the teal bar. */
+#quarto-header .navbar .quarto-color-scheme-toggle .bi::before {
+  background-size: 1.05rem 1.05rem !important;
+}
+#quarto-header .navbar .quarto-color-scheme-toggle:not(.alternate) .bi::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/></svg>") !important;
+}
+#quarto-header .navbar .quarto-color-scheme-toggle.alternate .bi::before {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/></svg>") !important;
+}
+
+
+/* ══════════════════════════════════════════════════════════════
+   §8 · SIDEBAR — floating card, links, section headers, drawer
+   ══════════════════════════════════════════════════════════════ */
+
+/* The card itself */
 #quarto-sidebar.sidebar,
 #quarto-sidebar {
   background: var(--bg-alt) !important;
-  border: 1px solid var(--border-light) !important;
+  border: 1px solid rgba(0, 128, 128, 0.22) !important;
   border-radius: 14px !important;
-  box-shadow: var(--shadow-md);
-  padding: 1.5rem 1.1rem !important;
+  box-shadow: var(--shadow-float) !important;
+  padding: 1.1rem 0.85rem !important;
+  padding-right: 6px !important;   /* keeps the scrollbar inside the radius */
   margin: 1rem 0.5rem 1rem 1rem;
   height: fit-content;
   max-height: calc(100vh - 2rem);
@@ -273,80 +482,123 @@ a:hover { color: var(--teal-light); }
   position: sticky;
   top: 1rem;
 
-  /* Cute modern purple scrollbar — Firefox */
+  /* Purple scrollbar — Firefox */
   scrollbar-width: thin;
-  scrollbar-color: rgba(109, 40, 217, 0.35) transparent;
+  scrollbar-color: rgba(109, 40, 217, 0.3) transparent;
 }
 
-/* Cute modern purple scrollbar — WebKit (Chrome, Safari, Edge) */
-#quarto-sidebar::-webkit-scrollbar,
-#quarto-sidebar.sidebar::-webkit-scrollbar {
-  width: 6px;
+/* Purple scrollbar — WebKit (Chrome, Safari, Edge) */
+#quarto-sidebar::-webkit-scrollbar {
+  width: 5px;
 }
-#quarto-sidebar::-webkit-scrollbar-track,
-#quarto-sidebar.sidebar::-webkit-scrollbar-track {
+#quarto-sidebar::-webkit-scrollbar-track {
   background: transparent;
-  margin: 8px 0;
+  margin: 14px 0;   /* gap from the rounded top and bottom */
 }
-#quarto-sidebar::-webkit-scrollbar-thumb,
-#quarto-sidebar.sidebar::-webkit-scrollbar-thumb {
+#quarto-sidebar::-webkit-scrollbar-thumb {
   background: linear-gradient(180deg,
     rgba(109, 40, 217, 0.35) 0%,
     rgba(150, 54, 151, 0.45) 100%);
   border-radius: 100px;
   transition: background 0.2s ease;
 }
-#quarto-sidebar::-webkit-scrollbar-thumb:hover,
-#quarto-sidebar.sidebar::-webkit-scrollbar-thumb:hover {
+#quarto-sidebar:hover::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg,
+    rgba(109, 40, 217, 0.5) 0%,
+    rgba(150, 54, 151, 0.6) 100%);
+}
+#quarto-sidebar::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg,
     var(--accent-purple) 0%,
     var(--purple) 100%);
 }
 
-/* Kill Quarto's default right border on the sidebar column */
+/* Quarto draws its own border on the sidebar column; the card replaces it */
 .sidebar.sidebar-navigation:not(.rollup) {
   border-right: none !important;
 }
 
-#quarto-sidebar,
-#quarto-content .sidebar-navigation {
-  .sidebar-item-container {
-    margin-bottom: 0.7em;
-
-    a {
-      color: var(--sidebar-fg);
-      transition: all 0.2s ease;
-      border-radius: 6px;
-      padding: 4px 10px;
-    }
-
-    a:hover {
-      color: var(--sidebar-active-color);
-      background: var(--teal-mist);
-    }
-
-    a.active {
-      color: var(--sidebar-active-color);
-      background: var(--teal-mist);
-      border-left: 3px solid var(--sidebar-active-color);
-      padding-left: 12px;
-      font-weight: 600;
-    }
-
-    .sidebar-item { font-weight: 600; }
-  }
+/* Links. One set of values for both the sidebar container and the same
+   navigation inside #quarto-content — they are the same element. */
+#quarto-sidebar .sidebar-item-container a.sidebar-item-text,
+#quarto-sidebar .sidebar-item-container a,
+#quarto-content .sidebar-navigation .sidebar-item-container a {
+  display: block;
+  color: var(--sidebar-fg);
+  padding: 4px 10px !important;
+  border-radius: 7px;
+  border-left: 3px solid transparent;
+  font-size: 0.9rem;
+  line-height: 1.35 !important;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+#quarto-sidebar .sidebar-item-container a:hover {
+  background: var(--teal-mist) !important;
+  color: var(--sidebar-active-color) !important;
+}
+#quarto-sidebar .sidebar-item-container a.active,
+#quarto-sidebar .sidebar-item-container .active > a,
+#quarto-sidebar .sidebar-link.active {
+  background: var(--teal-mist) !important;
+  color: var(--sidebar-active-color) !important;
+  border-left: 3px solid var(--sidebar-active-color) !important;
+  padding-left: 7px !important;
+  font-weight: 600;
+}
+#quarto-sidebar .sidebar-item-container { margin-bottom: 0.15rem !important; }
+#quarto-sidebar .sidebar-item-container .sidebar-item,
+#quarto-content .sidebar-navigation .sidebar-item-container .sidebar-item {
+  font-weight: 600;
 }
 
-#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a {
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -0.01em;
+/* Section headers: small, uppercase, muted — closer to a table of contents
+   than to a link. Shared look first, then the two tighter variants that the
+   linked section titles use. */
+#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a,
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-item-text,
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container > a {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.09em !important;
+  color: var(--text-muted) !important;
+  background: transparent !important;
+  border-left: none !important;
+  padding: 0.6rem 12px 0.4rem !important;
+  margin-top: 1rem;
+}
+#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a:hover {
+  color: var(--teal) !important;
+  background: transparent !important;
+}
+/* An active section header keeps the plain background: the pill belongs to
+   the pages underneath it, not to the section itself. */
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container > a.active {
+  background: transparent !important;
+  border-left: none !important;
+  padding-left: 12px !important;
+}
+/* Linked section titles sit a little tighter than plain ones. This comes
+   after the .active rule on purpose: both have the same specificity, so the
+   padding here is the one that wins. */
+#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a,
+#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-item-text {
+  padding: 0.45rem 10px 0.25rem !important;
+  margin-top: 0.4rem !important;
 }
 
+/* Logo and sidebar tools */
 .sidebar-logo {
-  max-width: 12em;
+  width: auto !important;
+  max-width: min(220px, 100%) !important;
+  height: auto !important;
+  max-height: 240px !important;
+  object-fit: contain;
   padding-bottom: 0.75em;
 }
+.sidebar-header { max-width: 100%; }
+#quarto-sidebar { overflow-x: hidden !important; }
 
 .sidebar-navigation .quarto-navigation-tool {
   font-size: 1.1em;
@@ -355,16 +607,62 @@ a:hover { color: var(--teal-light); }
 }
 .sidebar-navigation .quarto-navigation-tool:hover { color: var(--teal); }
 
+/* Empty tool wrappers otherwise leave a gap above the logo */
+.sidebar-tools-main:empty,
+.sidebar-tools-collapse:empty { display: none; }
+
+/* Mobile: the sidebar becomes a drawer over the page */
+@media (max-width: 991px) {
+  #quarto-sidebar.show,
+  #quarto-sidebar.collapse.show,
+  body.quarto-sidebar-expanded #quarto-sidebar {
+    position: fixed !important;
+    top: 0.6rem !important;      /* float: small gap at the top… */
+    bottom: 0.6rem !important;   /* …and at the bottom (no content sizing) */
+    left: 0.5rem !important;
+    width: 85% !important;
+    max-width: 320px !important;
+    margin: 0 !important;
+    border-radius: 14px !important;
+    z-index: 2000 !important;
+    overflow-y: auto !important;
+    box-shadow:
+      0 0 0 100vmax rgba(0, 0, 0, 0.5),   /* the backdrop over the page */
+      var(--shadow-float) !important;
+  }
+
+  /* Don't scroll the page behind the open drawer */
+  body.quarto-sidebar-expanded {
+    overflow: hidden;
+  }
+}
+
+/* Desktop: sticky, with an equal gap above and below while scrolling */
+@media (min-width: 992px) {
+  #quarto-sidebar.sidebar,
+  #quarto-sidebar {
+    position: sticky !important;
+    top: 5.25rem !important;          /* clears the floating navbar */
+    /* Subtract 2 × the top gap so an equal gap is reserved at the bottom */
+    max-height: calc(100vh - 6.5rem) !important;
+    height: auto !important;
+    margin-top: 1.25rem !important;
+    margin-bottom: 1.25rem !important;
+    align-self: start;                /* don't stretch to fill the grid row */
+  }
+}
+
+
 /* ══════════════════════════════════════════════════════════════
-   TABLE OF CONTENTS — modernized
+   §9 · TABLE OF CONTENTS
    ══════════════════════════════════════════════════════════════ */
 
-/* Pre-init fallback: show nested ULs until Quarto JS attaches */
+/* Before Quarto's JavaScript attaches, show the nested lists */
 nav[role="doc-toc"]:not(.toc-active) ul.collapse {
   display: block;
 }
 
-/* Kill the default left border/glow on the TOC container */
+/* Remove the default border, glow and background from the container */
 nav[role="doc-toc"],
 #quarto-margin-sidebar nav[role="doc-toc"],
 .sidebar.margin-sidebar nav[role="doc-toc"] {
@@ -373,7 +671,8 @@ nav[role="doc-toc"],
   background: transparent !important;
 }
 
-/* Kill borders/padding on TOC ULs so the pill wraps the text, not the column */
+/* Remove borders and padding from the lists, so the active pill wraps the
+   text rather than the whole column */
 nav[role="doc-toc"] ul,
 nav[role="doc-toc"] ul ul,
 nav[role="doc-toc"] ul ul ul {
@@ -383,11 +682,11 @@ nav[role="doc-toc"] ul ul ul {
   margin-left: 0 !important;
 }
 
-/* Nested items: indent via margin on the <li>, not padding on the <ul> */
+/* Indent nested items on the <li>, not the <ul> */
 nav[role="doc-toc"] > ul > li > ul > li { margin-left: 0.9rem; }
 nav[role="doc-toc"] > ul > li > ul > li > ul > li { margin-left: 0.9rem; }
 
-/* TOC title "On this page" */
+/* "On this page" */
 nav[role="doc-toc"] > h2,
 #toc-title {
   font-size: 0.72rem;
@@ -400,7 +699,6 @@ nav[role="doc-toc"] > h2,
   border-bottom: 1px solid var(--border-light);
 }
 
-/* TOC links — inline-block so the background wraps only the text */
 nav[role="doc-toc"] .nav-link {
   display: inline-block;
   color: var(--text-muted);
@@ -413,13 +711,12 @@ nav[role="doc-toc"] .nav-link {
   text-decoration: none;
   border: none !important;
 }
-
 nav[role="doc-toc"] .nav-link:hover {
   color: var(--teal);
   background: transparent;
 }
 
-/* Active — soft pill wrapping just the text */
+/* Active section — a soft pill around just the text */
 nav[role="doc-toc"] .nav-link.active {
   color: var(--teal) !important;
   background: var(--teal-mist) !important;
@@ -427,9 +724,35 @@ nav[role="doc-toc"] .nav-link.active {
   border: none !important;
 }
 
+/* Inset the list so the pill's rounded corner sits inside the margin
+   column. Quarto's own padding targets a `.quarto-margin-sidebar` class
+   this element does not have. */
+.sidebar.margin-sidebar nav[role="doc-toc"],
+#quarto-margin-sidebar nav[role="doc-toc"] {
+  padding-left: 0.6em;
+}
+
+/* Headings need scroll-margin, otherwise the scrollspy observer fires too
+   early and the wrong entry lights up.
+   Do NOT add scroll-behavior: smooth — it breaks scrollspy updates. */
+main h1, main h2, main h3, main h4, main h5, main h6,
+#quarto-document-content h1,
+#quarto-document-content h2,
+#quarto-document-content h3,
+#quarto-document-content h4,
+#quarto-document-content h5,
+#quarto-document-content h6 {
+  scroll-margin-top: 96px;
+}
+
+
 /* ══════════════════════════════════════════════════════════════
-   CODE — inline only (let your YAML highlight-style handle blocks)
+   §10 · CODE — inline, blocks, cell output
    ══════════════════════════════════════════════════════════════ */
+
+/* Quarto's boxed inline-code treatment. It stays in front of the site rule
+   below because the site rule only matches inline code; plain <pre> blocks
+   keep this box, as they did before. */
 code:not(.sourceCode) {
   font-family: var(--font-mono, 'JetBrains Mono', monospace);
   font-size: 0.88em;
@@ -439,47 +762,92 @@ code:not(.sourceCode) {
   border-radius: 5px;
 }
 
-/* Just round the corners of code blocks — don't touch background/colors */
+/* Inline code: coloured text, no box */
+code:not(.sourceCode):not(pre code) {
+  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-size: 0.88em;
+  color: var(--accent-purple) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  padding: 0 0.15em !important;
+  font-weight: 500;
+  border: none !important;
+  border-radius: 0 !important;
+}
+
+/* Blocks: only round the corners, leave colours to the highlight style */
 div.sourceCode {
   border-radius: 10px;
   box-shadow: var(--shadow-sm);
 }
 pre.sourceCode { border-radius: 10px; }
 
-/* Cell outputs — neutral so they work with any highlight-style */
+/* Cell output stays on a neutral grey in both themes, so results remain
+   legible whatever the syntax highlighting does. */
 .cell-output.cell-output-stdout,
 .cell-output.cell-output-display {
-  background-color: var(--bg-alt) !important;
-  border-left: 3px solid var(--border) !important;
-  border-bottom: 2px solid var(--border) !important;
+  background-color: #f3f4f6 !important;
+  color: #374151 !important;
+  border-left: 3px solid #d1d5db !important;
+  border-bottom: 2px solid #d1d5db !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-radius: 0 0 0.4rem 0.4rem;
   padding: 0.7em 0.9em;
-  border-radius: 0 0 0.4rem 0.4rem;
-  color: var(--text-mid);
 }
 
+/* The inner <pre> and <code> must not paint a second box inside the one above */
+.cell-output.cell-output-stdout pre,
+.cell-output.cell-output-stdout code,
+.cell-output.cell-output-display pre,
+.cell-output.cell-output-display code {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #374151 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0.7em 0.9em !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Errors, warnings and messages share the neutral box; only the left border
+   colour tells them apart. */
+.cell-output.cell-output-error,
+.cell-output.cell-output-stderr {
+  background-color: #f3f4f6 !important;
+  color: #374151 !important;
+  border-bottom: 2px solid #d1d5db !important;
+  border-top: none !important;
+  border-right: none !important;
+  border-radius: 0 0 0.4rem 0.4rem;
+}
+.cell-output.cell-output-error pre,
+.cell-output.cell-output-error code,
+.cell-output.cell-output-stderr pre,
+.cell-output.cell-output-stderr code {
+  background: transparent !important;
+  background-color: transparent !important;
+  color: #374151 !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0.7em 0.9em !important;
+  margin: 0 !important;
+  box-shadow: none !important;
+}
 .cell-output.cell-output-error {
-  border-left: 3px solid var(--rose) !important;
-  border-bottom: 2px solid var(--rose) !important;
-  background-color: rgba(196, 69, 105, 0.05);
-  border-radius: 0 0 0.4rem 0.4rem;
+  border-left: 3px solid #c44569 !important;          /* rose / red */
 }
-
 .cell-output.cell-output-stderr.cell-output-warning {
-  border-left: 3px solid var(--orange) !important;
-  border-bottom: 2px solid var(--orange) !important;
-  background-color: rgba(212, 112, 35, 0.05);
-  border-radius: 0 0 0.4rem 0.4rem;
+  border-left: 3px solid #d47023 !important;          /* orange */
+}
+.cell-output.cell-output-stderr:not(.cell-output-warning) {
+  border-left: 3px solid #00b3b3 !important;          /* teal — messages */
 }
 
-.cell-output.cell-output-stderr:not(.cell-output-warning) {
-  border-left: 3px solid var(--teal-light) !important;
-  border-bottom: 2px solid var(--teal-light) !important;
-  background-color: rgba(0, 179, 179, 0.05);
-  border-radius: 0 0 0.4rem 0.4rem;
-}
 
 /* ══════════════════════════════════════════════════════════════
-   CALLOUTS — modern soft tinted look
+   §11 · CALLOUTS — soft tinted boxes
    ══════════════════════════════════════════════════════════════ */
 .callout {
   border: 1px solid var(--border-light) !important;
@@ -489,323 +857,22 @@ pre.sourceCode { border-radius: 10px; }
   margin: 1.5rem 0;
 }
 
-.callout.callout-style-default > .callout-header {
-  font-weight: 600;
+.callout.callout-style-default > .callout-header,
+div.callout > .callout-header {
+  font-weight: 700 !important;
   letter-spacing: -0.005em;
-  padding: 0.65rem 1rem;
+  padding: 0.65rem 1rem !important;
 }
 
+/* The type is carried by the left border… */
 .callout-note    { border-left: 4px solid var(--blue) !important; }
 .callout-tip     { border-left: 4px solid var(--green) !important; }
 .callout-warning { border-left: 4px solid var(--orange) !important; }
 .callout-caution { border-left: 4px solid var(--orange) !important; }
 .callout-important { border-left: 4px solid var(--rose) !important; }
 
-/* ══════════════════════════════════════════════════════════════
-   TABLES
-   ══════════════════════════════════════════════════════════════ */
-table {
-  border-radius: 10px;
-  overflow: hidden;
-  border: 1px solid var(--border) !important;
-  box-shadow: var(--shadow-sm);
-}
-
-table thead {
-  background: var(--teal-mist);
-  color: var(--text);
-}
-
-table thead th {
-  font-weight: 600;
-  border-bottom: 2px solid var(--teal-light) !important;
-  padding: 0.75rem 1rem !important;
-}
-
-table tbody tr {
-  border-bottom: 1px solid var(--table-tr-border);
-  transition: background 0.15s ease;
-}
-table tbody tr:hover { background: var(--table-tr-hover); }
-table tbody td { padding: 0.65rem 1rem !important; }
-
-/* ══════════════════════════════════════════════════════════════
-   FIGURES & IMAGES
-   ══════════════════════════════════════════════════════════════ */
-figure img,
-.figure img,
-p > img,
-.cell-output img,
-.quarto-figure img {
-  border-radius: 10px;
-  border: var(--figure-img-border);
-  box-shadow: var(--shadow-md);
-  max-width: 100% !important;
-  height: auto !important;
-}
-
-figcaption {
-  color: var(--text-muted);
-  font-size: 0.86rem;
-  margin-top: 0.6rem;
-  font-style: italic;
-}
-
-/* ══════════════════════════════════════════════════════════════
-   CUSTOM CARD COMPONENTS (kept compatible with your existing markup)
-   ══════════════════════════════════════════════════════════════ */
-.custom-card {
-  background: linear-gradient(135deg, var(--teal) 0%, var(--teal-light) 100%);
-  color: #fff;
-  border: none;
-  border-radius: 12px;
-  margin: 8px 0;
-  box-shadow: var(--shadow-md);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-.custom-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lg);
-}
-
-.custom-card-header {
-  background: rgba(255, 255, 255, 0.12);
-  padding: 0.65rem 0.9rem;
-  border-radius: 12px 12px 0 0;
-  font-weight: 600;
-}
-
-.card-body  { padding: 0.85rem 0.9rem; }
-.card-title { margin: 0 0 0.3rem; font-weight: 600; }
-.card-text  { margin: 0.25rem 0 0; }
-
-/* Quarto listing cards */
-.quarto-grid-item.card,
-.quarto-post.card {
-  border: 1px solid var(--listing-card-border) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 1px 2px var(--listing-card-shadow), 0 4px 12px var(--listing-card-shadow);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-  background: var(--bg-alt);
-}
-.quarto-grid-item.card:hover,
-.quarto-post.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 4px 12px var(--listing-card-shadow-hover), 0 16px 32px var(--listing-card-shadow-hover);
-}
-
-/* ══════════════════════════════════════════════════════════════
-   TABS (your tabset_cool variant)
-   ══════════════════════════════════════════════════════════════ */
-.tabset_cool .tabbed-pane .nav-tabs .nav-link {
-  width: 100%;
-  text-align: left;
-  padding: 12px 14px;
-  font-weight: 600 !important;
-  border-radius: 8px;
-  border: 1px solid transparent;
-  color: var(--text-mid);
-  transition: all 0.2s ease;
-}
-
-.tabset_cool .tabbed-pane .nav-tabs .nav-link:hover {
-  background: var(--teal-mist);
-  color: var(--teal);
-}
-
-.tabset_cool .tabbed-pane .nav-tabs .nav-link.active {
-  background: var(--teal);
-  color: #fff;
-  border-color: var(--teal);
-  box-shadow: 0 2px 8px rgba(0, 128, 128, 0.2);
-}
-
-.tabset_cool .tabbed-pane .nav-tabs {
-  display: flex;
-  flex-direction: column;
-  width: 200px;
-  gap: 8px;
-}
-
-.tabset_cool .tabbed-pane .nav-tabs .nav-item { margin-bottom: 0; }
-.tabset_cool .tabbed-pane .tab-content { display: flex; }
-
-/* ══════════════════════════════════════════════════════════════
-   PROFILE CARDS
-   ══════════════════════════════════════════════════════════════ */
-.profile-container {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 22px;
-  margin: 24px auto;
-  max-width: 100%;
-  align-items: stretch;
-}
-
-.profile-card {
-  background: var(--bg-alt);
-  padding: 24px 20px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  border: 1px solid var(--border-light);
-  border-radius: 14px;
-  box-shadow: var(--shadow-md);
-  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  height: 100%;
-}
-
-.profile-link {
-  text-decoration: none;
-  color: inherit;
-  display: block;
-  height: 100%;
-  width: 100%;
-}
-
-.profile-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--teal-light);
-  box-shadow: var(--shadow-lg);
-}
-
-.profile-icon {
-  height: 100px;
-  width: 100px;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 3px solid var(--teal-mist);
-}
-
-.profile-name {
-  font-size: 1.15rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  margin: 22px 0 8px;
-  white-space: normal;
-  text-align: center;
-  color: var(--text);
-}
-
-.profile-position {
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  text-align: center;
-  width: 100%;
-  margin-top: 8px;
-}
-
-@media (max-width: 768px) {
-  .profile-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 480px) {
-  .profile-container { grid-template-columns: minmax(0, 1fr); }
-  .profile-name { word-break: break-word; }
-}
-
-/* ══════════════════════════════════════════════════════════════
-   INFO BOX (modernized)
-   ══════════════════════════════════════════════════════════════ */
-.info-box {
-  background: linear-gradient(135deg, var(--teal-mist) 0%, rgba(255,255,255,0.6) 100%);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--teal);
-  border-radius: 12px;
-  padding: 0.9rem 1rem;
-  margin: 0.75rem 1rem 0.75rem 0;
-  width: 260px;
-  max-width: 35%;
-  float: right;
-  clear: right;
-  font-size: 0.85rem;
-  line-height: 1.5;
-  color: var(--text-mid);
-  box-shadow: var(--shadow-md);
-  position: relative;
-  z-index: 1;
-}
-
-.info-box p:last-child { margin-bottom: 0; }
-
-.info-box-title {
-  font-weight: 700;
-  font-size: 0.88rem;
-  margin-bottom: 0.3rem;
-  color: var(--text);
-  letter-spacing: -0.005em;
-}
-
-.info-box-small  { width: 200px; max-width: 25%; }
-.info-box-medium { width: 300px; max-width: 40%; }
-.info-box-large  { width: 400px; max-width: 50%; }
-
-.clear-floats,
-.info-box + h1,
-.info-box + h2 { clear: both !important; }
-
-@media (max-width: 1024px) { .info-box { max-width: 45%; } }
-@media (max-width: 900px)  { .info-box { max-width: 60%; } }
-@media (max-width: 768px) {
-  .info-box {
-    float: none;
-    width: 100%;
-    max-width: 100%;
-    margin: 1rem 0;
-  }
-}
-
-p, ul, ol, blockquote, pre { clear: none; }
-
-/* ══════════════════════════════════════════════════════════════
-   HIDE KEYWORDS SECTION (kept from your original)
-   ══════════════════════════════════════════════════════════════ */
-body main > header div.keywords { display: none; }
-
-
-/* ══════════════════════════════════════════════════════════════
-   FIXES — high-specificity overrides for Quarto defaults
-   ══════════════════════════════════════════════════════════════ */
-
-/* ── Sidebar items: force teal-mist highlight on hover/active ── */
-#quarto-sidebar .sidebar-item-container a.sidebar-item-text,
-#quarto-sidebar .sidebar-item-container a {
-  display: block;
-  padding: 6px 12px !important;
-  border-radius: 7px;
-  transition: all 0.2s ease;
-  border-left: 3px solid transparent;
-  color: var(--sidebar-fg);
-  text-decoration: none;
-}
-#quarto-sidebar .sidebar-item-container a:hover {
-  background: var(--teal-mist) !important;
-  color: var(--sidebar-active-color) !important;
-}
-#quarto-sidebar .sidebar-item-container a.active,
-#quarto-sidebar .sidebar-item-container .active > a,
-#quarto-sidebar .sidebar-link.active {
-  background: var(--teal-mist) !important;
-  color: var(--sidebar-active-color) !important;
-  border-left: 3px solid var(--sidebar-active-color) !important;
-  padding-left: 9px !important;
-  font-weight: 600;
-}
-
-/* Section headers ("Getting started", "Eye-tracking", etc.) */
-#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a,
-#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-item-text {
-  font-weight: 700 !important;
-  color: var(--text) !important;
-  font-size: 0.96rem;
-}
-
-/* ── Callout headers: force readable title contrast ── */
-.callout.callout-style-default > .callout-header,
-div.callout > .callout-header {
-  font-weight: 700 !important;
-  padding: 0.65rem 1rem !important;
-}
+/* …and by the header tint. Titles need an explicit colour: the default
+   header inherits a dark grey that fails on these backgrounds. */
 .callout-note > .callout-header {
   background: var(--callout-note-bg) !important;
   color: var(--callout-note-title) !important;
@@ -841,7 +908,7 @@ div.callout > .callout-header {
 .callout-important .callout-title-container,
 .callout-important .callout-title { color: var(--callout-important-title) !important; }
 
-/* Callout body text — readable in both modes */
+/* Body text stays on the normal page colours in both themes */
 .callout .callout-body,
 .callout .callout-body-container,
 .callout .callout-body p {
@@ -849,56 +916,242 @@ div.callout > .callout-header {
   background: var(--bg-alt) !important;
 }
 
-/* ── Cell outputs: ALWAYS light gray bg + dark gray text (both modes) ── */
-.cell-output.cell-output-stdout,
-.cell-output.cell-output-stdout pre,
-.cell-output.cell-output-stdout code,
-.cell-output.cell-output-display,
-.cell-output.cell-output-display pre,
-.cell-output.cell-output-display code {
-  background-color: #f3f4f6 !important;
-  color: #374151 !important;
-  border-left: 3px solid #d1d5db !important;
-  border-bottom: 2px solid #d1d5db !important;
-  border-radius: 0 0 0.4rem 0.4rem;
+
+/* ══════════════════════════════════════════════════════════════
+   §12 · TABLES
+   ══════════════════════════════════════════════════════════════ */
+table {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border) !important;
+  box-shadow: var(--shadow-sm);
 }
-.cell-output.cell-output-stdout pre,
-.cell-output.cell-output-display pre {
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 0.7em 0.9em !important;
-  margin: 0 !important;
-  box-shadow: none !important;
+
+table thead {
+  background: var(--teal-mist);
+  color: var(--text);
+}
+
+table thead th {
+  font-weight: 600;
+  border-bottom: 2px solid var(--teal-light) !important;
+  padding: 0.75rem 1rem !important;
+}
+
+table tbody tr {
+  border-bottom: 1px solid var(--table-tr-border);
+  transition: background 0.15s ease;
+}
+table tbody tr:hover { background: var(--table-tr-hover); }
+table tbody td { padding: 0.65rem 1rem !important; }
+
+
+/* ══════════════════════════════════════════════════════════════
+   §13 · FIGURES AND IMAGES
+   ══════════════════════════════════════════════════════════════ */
+figure img,
+.figure img,
+p > img {
+  border-radius: 10px;
+  border: var(--figure-img-border);
+  box-shadow: var(--shadow-md);
+}
+
+figcaption {
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  margin-top: 0.6rem;
+  font-style: italic;
 }
 
 
-/* ── Sidebar section headers — uppercase muted gray (like HTML preview) ── */
-#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a,
-#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-item-text,
-#quarto-sidebar .sidebar-item-section > .sidebar-item-container > a {
-  font-size: 0.72rem !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.09em !important;
-  color: var(--text-muted) !important;
-  background: transparent !important;
-  border-left: none !important;
-  padding: 0.6rem 12px 0.4rem !important;
-  margin-top: 0.5rem;
+/* ══════════════════════════════════════════════════════════════
+   §14 · CARDS — custom, listing, profile, info box
+   ══════════════════════════════════════════════════════════════ */
+
+/* Gradient card used in the hand-written HTML blocks */
+.custom-card {
+  background: linear-gradient(135deg, var(--teal) 0%, var(--teal-light) 100%);
+  color: #fff;
+  border: none;
+  border-radius: 12px;
+  margin: 8px 0;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
 }
-#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a:hover {
-  color: var(--teal) !important;
-  background: transparent !important;
+.custom-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+.custom-card-header {
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px 12px 0 0;
+  font-weight: 600;
+}
+.card-body  { padding: 0.85rem 0.9rem; }
+.card-title { margin: 0 0 0.3rem; font-weight: 600; }
+.card-text  { margin: 0.25rem 0 0; }
+
+/* Cards generated by Quarto listings */
+.quarto-grid-item.card,
+.quarto-post.card {
+  border: 1px solid var(--listing-card-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px var(--listing-card-shadow), 0 4px 12px var(--listing-card-shadow);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  background: var(--bg-alt);
+}
+.quarto-grid-item.card:hover,
+.quarto-post.card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 12px var(--listing-card-shadow-hover), 0 16px 32px var(--listing-card-shadow-hover);
 }
 
-/* Don't apply the active pill background to section headers */
-#quarto-sidebar .sidebar-item-section > .sidebar-item-container > a.active {
-  background: transparent !important;
-  border-left: none !important;
-  padding-left: 12px !important;
+/* Team cards on the About page */
+.profile-container {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin: 24px auto;
+  max-width: 100%;
+  align-items: stretch;
+}
+.profile-card {
+  background: var(--bg-alt);
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md);
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  height: 100%;
+}
+.profile-link {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+.profile-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--teal-light);
+  box-shadow: var(--shadow-lg);
+}
+.profile-icon {
+  height: 100px;
+  width: 100px;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 3px solid var(--teal-mist);
+}
+.profile-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin: 22px 0 8px;
+  white-space: normal;
+  text-align: center;
+  color: var(--text);
+}
+.profile-position {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-align: center;
+  width: 100%;
+  margin-top: 8px;
+}
+@media (max-width: 768px) {
+  .profile-container { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .profile-container { grid-template-columns: minmax(0, 1fr); }
+  .profile-name { word-break: break-word; }
 }
 
-/* ── Breadcrumbs — modern, visible separator ── */
+/* Floated aside used inside tutorials */
+.info-box {
+  background: linear-gradient(135deg, var(--teal-mist) 0%, rgba(255,255,255,0.6) 100%);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--teal);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+  margin: 0.75rem 1rem 0.75rem 0;
+  width: 260px;
+  max-width: 35%;
+  float: right;
+  clear: right;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-mid);
+  box-shadow: var(--shadow-md);
+  position: relative;
+  z-index: 1;
+}
+.info-box p:last-child { margin-bottom: 0; }
+.info-box-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+  margin-bottom: 0.3rem;
+  color: var(--text);
+  letter-spacing: -0.005em;
+}
+.info-box-small  { width: 200px; max-width: 25%; }
+.info-box-medium { width: 300px; max-width: 40%; }
+.info-box-large  { width: 400px; max-width: 50%; }
+
+@media (max-width: 1024px) { .info-box { max-width: 45%; } }
+@media (max-width: 900px)  { .info-box { max-width: 60%; } }
+@media (max-width: 768px) {
+  .info-box {
+    float: none;
+    width: 100%;
+    max-width: 100%;
+    margin: 1rem 0;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════════════
+   §15 · TABS — the vertical `tabset_cool` variant
+   ══════════════════════════════════════════════════════════════ */
+.tabset_cool .tabbed-pane .nav-tabs {
+  display: flex;
+  flex-direction: column;
+  width: 200px;
+  gap: 8px;
+}
+.tabset_cool .tabbed-pane .nav-tabs .nav-item { margin-bottom: 0; }
+.tabset_cool .tabbed-pane .nav-tabs .nav-link {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  font-weight: 600 !important;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: var(--text-mid);
+  transition: all 0.2s ease;
+}
+.tabset_cool .tabbed-pane .nav-tabs .nav-link:hover {
+  background: var(--teal-mist);
+  color: var(--teal);
+}
+.tabset_cool .tabbed-pane .nav-tabs .nav-link.active {
+  background: var(--teal);
+  color: #fff;
+  border-color: var(--teal);
+  box-shadow: 0 2px 8px rgba(0, 128, 128, 0.2);
+}
+.tabset_cool .tabbed-pane .tab-content { display: flex; }
+
+
+/* ══════════════════════════════════════════════════════════════
+   §16 · BREADCRUMBS
+   ══════════════════════════════════════════════════════════════ */
 .quarto-page-breadcrumbs,
 nav[aria-label="breadcrumb"],
 .breadcrumb {
@@ -929,14 +1182,13 @@ nav[aria-label="breadcrumb"] a {
   color: var(--teal-dark);
 }
 
-/* Active / current crumb */
 .breadcrumb-item.active,
 .quarto-page-breadcrumbs .active {
   color: var(--text-muted);
   font-weight: 500;
 }
 
-/* The separator — kill Bootstrap's default and use a modern chevron */
+/* Replace Bootstrap's separator with a quiet chevron */
 .breadcrumb-item + .breadcrumb-item::before,
 .quarto-page-breadcrumbs li + li::before {
   content: "›" !important;
@@ -950,213 +1202,7 @@ nav[aria-label="breadcrumb"] a {
 
 
 /* ══════════════════════════════════════════════════════════════
-   TIGHTEN SPACING — overrides earlier loose values
-   ══════════════════════════════════════════════════════════════ */
-
-/* Body line-height — back to comfortable, not airy */
-body {
-  line-height: 1.5 !important;
-}
-
-/* Headings — much tighter top margins */
-h1 { margin-top: 1.8rem !important; margin-bottom: 0.8rem !important; }
-h2 { margin-top: 1.6rem !important; margin-bottom: 0.7rem !important; }
-h3 { margin-top: 1.3rem !important; margin-bottom: 0.55rem !important; }
-h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
-
-/* Sidebar items — compact */
-#quarto-sidebar .sidebar-item-container {
-  margin-bottom: 0.15rem !important;
-}
-#quarto-sidebar .sidebar-item-container a.sidebar-item-text,
-#quarto-sidebar .sidebar-item-container a {
-  padding: 4px 10px !important;
-  font-size: 0.9rem;
-  line-height: 1.35 !important;
-}
-#quarto-sidebar .sidebar-item-container a.active,
-#quarto-sidebar .sidebar-item-container .active > a,
-#quarto-sidebar .sidebar-link.active {
-  padding-left: 7px !important;
-}
-
-/* Sidebar section headers — tighter */
-#quarto-sidebar .sidebar-item.sidebar-item-section > .sidebar-item-container > a,
-#quarto-sidebar .sidebar-item-section > .sidebar-item-container > .sidebar-item-text {
-  padding: 0.45rem 10px 0.25rem !important;
-  margin-top: 0.4rem !important;
-}
-
-/* Sidebar card — slightly less internal padding */
-#quarto-sidebar.sidebar,
-#quarto-sidebar {
-  padding: 1.1rem 0.85rem !important;
-}
-
-/* ══════════════════════════════════════════════════════════════
-   FIX double border on cell-output
-   ══════════════════════════════════════════════════════════════ */
-
-/* Outer container gets the border + background */
-.cell-output.cell-output-stdout,
-.cell-output.cell-output-display {
-  background-color: #f3f4f6 !important;
-  color: #374151 !important;
-  border-left: 3px solid #d1d5db !important;
-  border-bottom: 2px solid #d1d5db !important;
-  border-top: none !important;
-  border-right: none !important;
-  border-radius: 0 0 0.4rem 0.4rem;
-}
-
-/* Inner pre/code — strip ALL borders/backgrounds, inherit from parent */
-.cell-output.cell-output-stdout pre,
-.cell-output.cell-output-stdout code,
-.cell-output.cell-output-display pre,
-.cell-output.cell-output-display code {
-  background: transparent !important;
-  background-color: transparent !important;
-  color: #374151 !important;
-  border: none !important;
-  border-left: none !important;
-  border-bottom: none !important;
-  border-radius: 0 !important;
-  padding: 0.7em 0.9em !important;
-  margin: 0 !important;
-  box-shadow: none !important;
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   DARK / LIGHT THEME TOGGLE — floating pill, bottom-right
-   ══════════════════════════════════════════════════════════════ */
-
-.quarto-color-scheme-toggle {
-  position: fixed !important;
-  bottom: 1.25rem;
-  right: 1.25rem;
-  z-index: 1000;
-  width: 46px;
-  height: 46px;
-  background: var(--bg-alt) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 50% !important;
-  box-shadow: var(--shadow-md);
-  display: flex !important;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.25s ease;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-.quarto-color-scheme-toggle:hover {
-  transform: translateY(-2px) scale(1.05);
-  box-shadow: var(--shadow-lg);
-  border-color: var(--teal) !important;
-}
-
-/* Hide Quarto's default Bootstrap toggle icon AND any text */
-.quarto-color-scheme-toggle a,
-.quarto-color-scheme-toggle .quarto-color-scheme-toggle-link {
-  display: block !important;
-  width: 100%;
-  height: 100%;
-  font-size: 0 !important;
-  color: transparent !important;
-  text-decoration: none;
-  border: none !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  position: relative;
-}
-.quarto-color-scheme-toggle a i,
-.quarto-color-scheme-toggle .bi,
-.quarto-color-scheme-toggle i.bi {
-  display: none !important;
-}
-
-/* Inject the icon as a background on the toggle itself */
-.quarto-color-scheme-toggle::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  width: 22px;
-  height: 22px;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: contain;
-  transition: transform 0.3s ease;
-  pointer-events: none;
-}
-
-/* LIGHT mode → moon icon (click to go dark) */
-.quarto-color-scheme-toggle::before {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a5568' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'/></svg>");
-}
-
-/* DARK mode → sun icon (click to go light) */
-.quarto-dark .quarto-color-scheme-toggle::before,
-[data-theme="dark"] .quarto-color-scheme-toggle::before {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fbbf24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><circle cx='12' cy='12' r='4'/><path d='M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41'/></svg>");
-}
-
-.quarto-color-scheme-toggle:hover::before {
-  transform: rotate(-15deg) scale(1.1);
-}
-
-/* Hide leftover empty wrappers in the sidebar */
-.sidebar-tools-main:empty,
-.sidebar-tools-collapse:empty { display: none; }
-
-
-/* ══════════════════════════════════════════════════════════════
-   CELL OUTPUT — errors, warnings, messages
-   Same light gray bg + dark gray text in BOTH modes
-   Only the left border color differs by type
-   ══════════════════════════════════════════════════════════════ */
-
-.cell-output.cell-output-error,
-.cell-output.cell-output-stderr {
-  background-color: #f3f4f6 !important;
-  color: #374151 !important;
-  border-bottom: 2px solid #d1d5db !important;
-  border-top: none !important;
-  border-right: none !important;
-  border-radius: 0 0 0.4rem 0.4rem;
-}
-
-/* Strip inner pre/code styling so they inherit the light gray */
-.cell-output.cell-output-error pre,
-.cell-output.cell-output-error code,
-.cell-output.cell-output-stderr pre,
-.cell-output.cell-output-stderr code {
-  background: transparent !important;
-  background-color: transparent !important;
-  color: #374151 !important;
-  border: none !important;
-  border-radius: 0 !important;
-  padding: 0.7em 0.9em !important;
-  margin: 0 !important;
-  box-shadow: none !important;
-}
-
-/* Type-specific left borders */
-.cell-output.cell-output-error {
-  border-left: 3px solid #c44569 !important;  /* rose / red */
-}
-.cell-output.cell-output-stderr.cell-output-warning {
-  border-left: 3px solid #d47023 !important;  /* orange */
-}
-.cell-output.cell-output-stderr:not(.cell-output-warning) {
-  border-left: 3px solid #00b3b3 !important;  /* teal — messages */
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   SEARCH DROPDOWN — readable in dark mode
+   §17 · SEARCH RESULTS — readable in both themes
    ══════════════════════════════════════════════════════════════ */
 
 /* "X matching documents" header */
@@ -1171,7 +1217,6 @@ h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
   padding: 0.6rem 0.9rem !important;
 }
 
-/* Search panel container */
 .aa-Panel {
   background: var(--bg-alt) !important;
   border: 1px solid var(--border) !important;
@@ -1180,7 +1225,6 @@ h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
   color: var(--text) !important;
 }
 
-/* Individual result items */
 .aa-Panel .aa-Item,
 .aa-Panel .search-item {
   color: var(--text) !important;
@@ -1197,14 +1241,28 @@ h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
   color: var(--text-mid) !important;
 }
 
-/* Active / hovered result */
+/* Active or hovered result */
 .aa-Panel .aa-Item[aria-selected="true"],
 .aa-Panel .aa-Item:hover {
   background: var(--teal-mist) !important;
 }
-.aa-Panel .aa-Item[aria-selected="true"] .search-item-title,
-.aa-Panel .aa-Item[aria-selected="true"] *,
-.aa-Panel .aa-Item:hover .search-item-title {
+/* Quarto also colours the nested result containers: clear those solid fills,
+   and never recolour every descendant of the selected item. */
+.aa-Panel .search-result-title-container,
+.aa-Panel .search-result-text-container,
+.aa-Panel .search-result-title,
+.aa-Panel .search-result-section,
+.aa-Panel .search-result-text,
+.aa-Panel .search-result-more {
+  background: transparent !important;
+  color: var(--text) !important;
+}
+.aa-Panel .search-result-text,
+.aa-Panel .search-result-more {
+  color: var(--text-mid) !important;
+}
+.aa-Panel .aa-Item[aria-selected="true"] .search-result-title,
+.aa-Panel .aa-Item:hover .search-result-title {
   color: var(--teal) !important;
 }
 
@@ -1215,7 +1273,7 @@ h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
   background: var(--bg) !important;
 }
 
-/* Highlighted search term — keep teal-mist with readable text */
+/* Highlighted search term */
 .aa-Panel mark,
 .aa-Panel .search-match {
   background: var(--teal-mist) !important;
@@ -1227,112 +1285,8 @@ h4, h5, h6 { margin-top: 1.1rem !important; margin-bottom: 0.5rem !important; }
 
 
 /* ══════════════════════════════════════════════════════════════
-   SIDEBAR REFINEMENT — softer scrollbar, deeper shadow
+   §18 · FOOTER AND PAGE NAVIGATION
    ══════════════════════════════════════════════════════════════ */
-
-#quarto-sidebar.sidebar,
-#quarto-sidebar {
-  /* Deeper, more diffuse shadow to lift the card off the page */
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.04),
-    0 8px 24px rgba(0, 0, 0, 0.06),
-    0 24px 48px rgba(0, 0, 0, 0.05) !important;
-
-  /* Inset the scrollbar so it doesn't break the rounded corners */
-  padding-right: 6px !important;
-
-  /* Firefox: thinner + transparent track */
-  scrollbar-width: thin;
-  scrollbar-color: rgba(109, 40, 217, 0.3) transparent;
-}
-
-/* Webkit scrollbar — slimmer, recessed, animated */
-#quarto-sidebar::-webkit-scrollbar {
-  width: 5px;
-}
-#quarto-sidebar::-webkit-scrollbar-track {
-  background: transparent;
-  margin: 14px 0;  /* gap from rounded top/bottom */
-}
-#quarto-sidebar::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg,
-    rgba(109, 40, 217, 0.25) 0%,
-    rgba(150, 54, 151, 0.35) 100%);
-  border-radius: 100px;
-  transition: background 0.3s ease, width 0.3s ease;
-}
-#quarto-sidebar:hover::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg,
-    rgba(109, 40, 217, 0.5) 0%,
-    rgba(150, 54, 151, 0.6) 100%);
-}
-#quarto-sidebar::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--accent-purple) 0%, var(--purple) 100%);
-}
-
-/* ══════════════════════════════════════════════════════════════
-   INLINE CODE — transparent background, just colored text
-   ══════════════════════════════════════════════════════════════ */
-code:not(.sourceCode):not(pre code) {
-  background: transparent !important;
-  background-color: transparent !important;
-  color: var(--accent-purple) !important;
-  padding: 0 0.15em !important;
-  font-weight: 500;
-  border: none !important;
-  border-radius: 0 !important;
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   HEADER / FOOTER / NAVBAR — respect theme
-   ══════════════════════════════════════════════════════════════ */
-
-/* Top navbar */
-.navbar,
-.quarto-navbar,
-header.quarto-header,
-nav.navbar,
-#quarto-header {
-  background: var(--bg-alt) !important;
-  border-bottom: 1px solid var(--border-light) !important;
-  color: var(--text) !important;
-}
-
-.navbar-brand,
-.navbar .navbar-brand,
-.navbar-title,
-.navbar a,
-.navbar .nav-link,
-.navbar-nav .nav-link {
-  color: var(--text) !important;
-}
-.navbar a:hover,
-.navbar .nav-link:hover {
-  color: var(--teal) !important;
-}
-
-/* Mobile navbar (the bar with hamburger + title + search shown above) */
-.quarto-secondary-nav,
-.quarto-secondary-nav-title,
-.quarto-secondary-nav .quarto-btn-toggle,
-nav.quarto-secondary-nav {
-  background: var(--bg-alt) !important;
-  color: var(--text) !important;
-  border-bottom: 1px solid var(--border-light) !important;
-}
-.quarto-secondary-nav a,
-.quarto-secondary-nav .quarto-secondary-nav-title {
-  color: var(--text) !important;
-}
-.quarto-secondary-nav button,
-.quarto-secondary-nav .quarto-btn-toggle {
-  color: var(--text) !important;
-  background: transparent !important;
-  border: none !important;
-}
-
-/* Footer */
 .nav-footer,
 .nav-footer-center,
 .nav-footer-left,
@@ -1348,7 +1302,7 @@ footer.footer a {
   color: var(--teal) !important;
 }
 
-/* "Back to top" button */
+/* "Back to top" */
 .back-to-top,
 #quarto-back-to-top {
   background: var(--bg-alt) !important;
@@ -1362,7 +1316,7 @@ footer.footer a {
   border-color: var(--teal) !important;
 }
 
-/* Page navigation (prev / next arrows at bottom of doc) */
+/* Previous / next page arrows at the bottom of a document */
 .page-navigation,
 .quarto-title-banner,
 .page-link {
@@ -1377,69 +1331,17 @@ footer.footer a {
   color: var(--teal) !important;
 }
 
-/* ══════════════════════════════════════════════════════════════
-   MOBILE SIDEBAR — proper drawer behavior
-   ══════════════════════════════════════════════════════════════ */
-@media (max-width: 991px) {
-  /* When sidebar is shown on mobile, fix it to viewport instead of inline */
-  #quarto-sidebar.show,
-  #quarto-sidebar.collapse.show,
-  body.quarto-sidebar-expanded #quarto-sidebar {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    bottom: 0 !important;
-    width: 85% !important;
-    max-width: 320px !important;
-    height: 100vh !important;
-    max-height: 100vh !important;
-    margin: 0 !important;
-    border-radius: 0 14px 14px 0 !important;
-    z-index: 2000 !important;
-    overflow-y: auto !important;
-    box-shadow:
-      0 0 0 100vmax rgba(0, 0, 0, 0.5),
-      0 0 40px rgba(0, 0, 0, 0.3) !important;
-    /* the 100vmax shadow trick creates a backdrop overlay over the page */
-  }
-
-  /* Ensure body doesn't scroll behind the open drawer */
-  body.quarto-sidebar-expanded {
-    overflow: hidden;
-  }
-}
-
 
 /* ══════════════════════════════════════════════════════════════
-   SIDEBAR FLOATING SPACE — keep gap top AND bottom while scrolling
-   ══════════════════════════════════════════════════════════════ */
-@media (min-width: 992px) {
-  #quarto-sidebar.sidebar,
-  #quarto-sidebar {
-    position: sticky !important;
-    top: 1.25rem !important;
-    /* Subtract 2 × the top gap so an equal gap is reserved at the bottom */
-    max-height: calc(100vh - 2.5rem) !important;
-    height: auto !important;
-    margin-top: 1.25rem !important;
-    margin-bottom: 1.25rem !important;
-    align-self: start;  /* don't stretch to fill grid row */
-  }
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   FIX TOC SCROLLSPY — give headings scroll-margin so the
-   IntersectionObserver fires correctly when sections enter the viewport
-   NOTE: do NOT set scroll-behavior: smooth — it breaks scrollspy updates
+   §19 · UTILITIES
    ══════════════════════════════════════════════════════════════ */
 
-main h1, main h2, main h3, main h4, main h5, main h6,
-#quarto-document-content h1,
-#quarto-document-content h2,
-#quarto-document-content h3,
-#quarto-document-content h4,
-#quarto-document-content h5,
-#quarto-document-content h6 {
-  scroll-margin-top: 80px;
-}
+/* The keywords block in the page header is never used */
+body main > header div.keywords { display: none; }
+
+/* Keep floated info boxes from colliding with the following heading */
+.clear-floats,
+.info-box + h1,
+.info-box + h2 { clear: both !important; }
+
+p, ul, ol, blockquote, pre { clear: none; }
