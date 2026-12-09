@@ -37,17 +37,18 @@ teaching artifacts: four movement bumps on `C3`,
 artifacts do not alter the tone markers, EOG, or original source files.
 No re-reference or filtering is applied during preparation. Students only
 need the FIF; they do not need `h5py` or the
-source files to run Notebook 1. The notebook writes
-`local/auditory_oddball_64_clean_raw.fif` as its preprocessing checkpoint.
+source files to run the notebooks. Notebook 2 writes
+`local/auditory_oddball_64_clean_raw.fif` as its checkpoint and Notebook 3
+reopens it.
 
 Tone codes are `STI101/1` (standard) and `STI101/2` (deviant). The crop
 contains 259 standard and 51 deviant markers; 50 deviant epochs fit fully
 inside the crop with a −0.2 to +0.6 s window. Notebook 1 browses the raw
-recording, flags `FC5` and `P4` as bad and interpolates them, then marks
-four `BAD_motion` intervals in the MNE browser. One spans the standard
-tone at 88.784 s. A detected blink is marked `BAD_blink` (route 1) and
-also repaired with ICA on a copy (route 2). The lesson provides worked
-intervals for the HTML report.
+recording; Notebook 2 flags `FC5` and `P4` as bad, interpolates them, marks
+four `BAD_motion` intervals in the MNE browser, and marks one detected blink
+as `BAD_blink`. The lesson provides worked intervals in case the interactive
+browser is unavailable. Notebook 3 leaves out trials that overlap those
+annotations or exceed the 150 µV peak-to-peak check.
 
 `local/auditory_oddball_64_raw.fif` is tracked in this repository so that a
 JupyterLite can serve the recording; the BrainVision inputs and the earlier

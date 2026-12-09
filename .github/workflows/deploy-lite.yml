@@ -28,58 +28,25 @@ jobs:
           python-version: "3.12"
 
       - name: Install JupyterLite
-        run: |
-          pip install \
-            "jupyterlite-core==0.8.8" \
-            "jupyterlite-pyodide-kernel[lock]==0.8.8" \
-            "ipympl==0.9.8" \
-            jupyterlab-widgets \
-            jupyter-server \
-            "jupyterlab-quarto==0.3.5" \
-            PyYAML
+        run: python -m pip install -r requirements-lite.txt
 
       - name: Check notebook Markdown
-        run: python scripts/polish_notebook.py --check notebooks/01-inspect-and-clean.ipynb
-
-      - name: Stage the site contents
         run: |
-          mkdir -p site/notebooks site/data/local
-          cp notebooks/00-lite-check.ipynb site/notebooks/
-          cp notebooks/01-inspect-and-clean.ipynb site/notebooks/
-          cp data/README.md site/data/
-          cp data/local/auditory_oddball_64_raw.fif site/data/local/
-          # Use the browser kernel by default in the published notebooks.
-          python - <<'PY'
-          import json
-          from pathlib import Path
-
-          for path in Path("site/notebooks").glob("*.ipynb"):
-              notebook = json.loads(path.read_text(encoding="utf-8"))
-              notebook["metadata"]["kernelspec"] = {
-                  "display_name": "Python (Pyodide)",
-                  "language": "python",
-                  "name": "python",
-              }
-              path.write_text(json.dumps(notebook, ensure_ascii=False), encoding="utf-8")
-          PY
+          for notebook in notebooks/0[123]-*.ipynb; do
+            python scripts/polish_notebook.py --check "$notebook"
+          done
 
       - name: Build the site
+        run: python scripts/build_lite.py --output-dir dist
+
+      - name: Check the build
         run: |
-          python -m jupyter lite --version
-          python -m jupyter lite build --contents site --output-dir dist \
-            --pyodide-lock \
-            --pyodide-lock-specs "mne==1.13.2" \
-            --pyodide-lock-specs "ipympl==0.9.8" \
-            --pyodide-lock-prefetch mne \
-            --pyodide-lock-prefetch ipympl \
-            --pyodide-lock-prefetch scikit-learn
           test -f dist/static/pyodide-lock/pyodide-lock.json
-          test -f dist/files/notebooks/01-inspect-and-clean.ipynb
+          test -f dist/files/notebooks/01-introduction.ipynb
+          test -f dist/files/notebooks/02-cleaning.ipynb
+          test -f dist/files/notebooks/03-erp.ipynb
           test -f dist/files/data/local/auditory_oddball_64_raw.fif
           test -d dist/extensions/jupyterlab-quarto
-
-      - name: Apply the site theme
-        run: python scripts/apply_lite_theme.py dist
 
       - uses: actions/upload-pages-artifact@v3
         with:

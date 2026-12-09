@@ -1,0 +1,180 @@
+---
+title: "EEG hands-on 3: Make your first ERP"
+subtitle: "Birkbeck · From continuous EEG to a standard-versus-deviant response"
+jupyter: python3
+---
+
+Back to our question: does the brain response to the higher, rarer tone
+look different? We'll line up trials on the **tone onset**, average the
+EEG separately for the two tones, and compare.
+
+## Prepare the data
+
+Open the cleaned recording you saved in [Notebook 2](02-cleaning.ipynb).
+It has the same tone markers as the original, plus your `BAD_` annotations.
+We'll load the signal into memory now so MNE can cut many trials without
+going back to the file for each one.
+
+
+```{python}
+from collections import Counter
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import mne
+
+mne.set_log_level("WARNING")
+
+# The cleaned checkpoint written by the save cell in Notebook 2.
+clean_path = Path("../data/local/auditory_oddball_64_clean_raw.fif")
+raw = mne.io.read_raw_fif(clean_path, preload=True)
+raw
+```
+
+### A final artifact check
+
+What did we mark last time? Let's count the intervals by their labels.
+They'll matter when we cut out the trials.
+
+```{python}
+print(Counter(label for label in raw.annotations.description if label.startswith("BAD_")))
+```
+
+## Epoching
+
+### From annotations to events
+
+An annotation can span a whole interval. To cut trials we need an exact
+sample to call time zero. `events_from_annotations()` turns the two tone
+markers into rows in an event array: the first column is the sample
+number, and the last is our numeric code. We leave the button presses
+out of this tone-locked average.
+
+```{python}
+tone_markers = {"STI101/1": 1, "STI101/2": 2}
+events, _ = mne.events_from_annotations(raw, event_id=tone_markers)
+conditions = {"standard": 1, "deviant": 2}
+print(events[:5])
+```
+
+### Cutting the data
+
+**Predict:** why keep some time *before* the sound? Each **epoch** runs
+from −200 to +600 ms around a tone. We use the pre-tone voltage as a
+baseline: subtract its mean from that trial so the baseline averages to
+zero in each epoch.
+
+MNE skips any trial whose window overlaps a `BAD_` annotation. We'll
+also try a **150 µV peak-to-peak** rule: within an epoch, if any EEG
+channel swings more than that from minimum to maximum, drop the trial.
+It's a teaching choice. Check what it does to both conditions.
+
+```{python}
+epochs = mne.Epochs(
+    raw, events, event_id=conditions, tmin=-0.2, tmax=0.6,
+    picks="eeg", baseline=(None, 0), reject_by_annotation=True, preload=True,
+)
+print("After checking BAD_ intervals and recording edges:")
+print(Counter(reason for trial in epochs.drop_log for reason in trial))
+```
+
+```{python}
+before_threshold = {name: len(epochs[name]) for name in conditions}
+epochs.drop_bad(reject={"eeg": 150e-6})  # MNE uses volts.
+
+for name, code in conditions.items():
+    recorded = (events[:, 2] == code).sum()
+    print(f"{name}: {recorded} tones, {before_threshold[name]} complete usable windows, "
+          f"{len(epochs[name])} kept after the amplitude check")
+```
+
+The marker count includes a deviant near the end of the recording that
+doesn't have a full 600 ms of EEG after it. Look for `TOO_SHORT` in the
+drop reasons. Why might a tone be discarded even if the onset itself
+doesn't fall inside a bad interval?
+
+## What is an ERP?
+
+An **event-related potential** (ERP) is an average waveform aligned to
+an event. In any one trial, EEG related to the event is mixed with
+ongoing brain activity, muscle activity, and whatever else the
+electrodes picked up. When we align trials at the tone, activity that
+consistently happens at the same delay can survive averaging. Activity
+that varies at random across trials tends to cancel out.
+
+An average can also preserve a repeating **artifact**. Remember that
+our participant pressed a button after the deviant. Anything reliably
+timed to the tone can contribute to the waveform.
+
+### Look at individual trials and their average
+
+The light lines are the first eight usable deviant trials at `CP1`.
+The dark line averages all the usable deviants. Look at how different
+the individual traces are, even though they're aligned to the same event.
+
+```{python}
+channel = "CP1"
+deviant_trials = epochs["deviant"]
+trial_traces = deviant_trials[:8].get_data(picks=[channel], units="uV")[:, 0, :]
+
+standard = epochs["standard"].average()
+deviant = deviant_trials.average()
+
+times_ms = epochs.times * 1000
+fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
+ax.plot(times_ms, trial_traces.T, color="0.7", alpha=0.55, lw=0.8)
+ax.plot(times_ms, deviant.get_data(picks=[channel], units="uV")[0],
+        color="#B45D27", label=f"Average of {deviant.nave} deviants")
+ax.axvline(0, color="0.35", ls="--")
+ax.set(xlabel="Time from tone onset (ms)", ylabel=f"{channel} (µV)")
+ax.legend(frameon=False)
+plt.show()
+```
+
+## Plot the ERPs
+
+MNE calls each average an **`Evoked` object**. We can ask for its data with
+`get_data()`, just as we did for `Raw` and `Epochs`. Overlay the standard
+and deviant averages, then subtract the standard from the deviant.
+
+```{python}
+difference = mne.combine_evoked([deviant, standard], weights=[1, -1])
+
+fig, ax = plt.subplots(figsize=(8, 3.5), layout="constrained")
+for label, evoked in [
+    (f"Standard ({standard.nave} trials)", standard),
+    (f"Deviant ({deviant.nave} trials)", deviant),
+    ("Deviant − standard", difference),
+]:
+    trace = evoked.get_data(picks=[channel], units="uV")[0]
+    ax.plot(evoked.times * 1000, trace, label=label)
+
+ax.axvline(0, color="0.35", ls="--")
+ax.axhline(0, color="0.75", lw=0.8)
+ax.set(xlabel="Time from tone onset (ms)", ylabel=f"{channel} (µV)")
+ax.legend(frameon=False)
+plt.show()
+```
+
+When do the averages start to separate? Try changing `CP1` to `Fz` in
+the previous section and rerun the plots. If a difference looks large at
+one electrode and small at another, which plot would you want to see
+before giving the peak a name?
+
+::: {.callout-note}
+### What can we conclude?
+
+We can describe the *timing, sign and size* of the difference in this
+participant. The deviant is rarer, has a higher pitch, and is the only
+tone the participant responds to. A difference between the two averages
+alone doesn't tell us which of those changes caused it. Which part of
+the experiment would you change to find out?
+:::
+
+## Wrap-up
+
+You took continuous EEG, used tone markers to make baseline-corrected
+epochs, checked how many trials survived, and made a standard-versus-deviant
+ERP. If the result surprises you, go back to the trial counts or revisit
+one of the choices you made in Notebook 2.
+

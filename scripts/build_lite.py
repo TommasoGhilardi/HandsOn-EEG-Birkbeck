@@ -1,0 +1,91 @@
+"""Stage the lesson notebooks and build a JupyterLite site.
+
+Run from anywhere: paths are resolved from the repository root.
+
+    python scripts/build_lite.py --output-dir dist
+
+The student notebooks are the committed ``.ipynb`` files. Convert a changed
+``.qmd`` first with ``quarto convert`` and ``scripts/polish_notebook.py``.
+"""
+
+import argparse
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+ROOT = Path(__file__).resolve().parent.parent
+CHAPTERS = ("01-introduction", "02-cleaning", "03-erp")
+RECORDING = Path("data/local/auditory_oddball_64_raw.fif")
+
+
+def stage_contents(contents: Path) -> None:
+    """Copy the notebooks and the recording into a JupyterLite contents folder."""
+    notebooks = contents / "notebooks"
+    notebooks.mkdir(parents=True)
+    for chapter in CHAPTERS:
+        source = ROOT / "notebooks" / f"{chapter}.ipynb"
+        quarto_source = source.with_suffix(".qmd")
+        if quarto_source.stat().st_mtime > source.stat().st_mtime:
+            print(
+                f"warning: {source.name} is older than {quarto_source.name}; "
+                "run quarto convert and scripts/polish_notebook.py",
+                file=sys.stderr,
+            )
+        shutil.copy2(source, notebooks / source.name)
+
+    shutil.copy2(ROOT / "notebooks/00-lite-check.ipynb", notebooks)
+    # The published notebooks should start the browser kernel.
+    for notebook in notebooks.glob("*.ipynb"):
+        document = json.loads(notebook.read_text(encoding="utf-8"))
+        document["metadata"]["kernelspec"] = {
+            "display_name": "Python (Pyodide)",
+            "language": "python",
+            "name": "python",
+        }
+        notebook.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+
+    data = contents / "data"
+    (data / "local").mkdir(parents=True)
+    shutil.copy2(ROOT / "data/README.md", data)
+    shutil.copy2(ROOT / RECORDING, data / "local")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "dist")
+    output = parser.parse_args().output_dir.resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    with TemporaryDirectory(prefix="eeg-lite-", dir=output.parent) as temp:
+        build_dir = Path(temp)
+        contents = build_dir / "contents"
+        stage_contents(contents)
+        # Keep the browser packages locked and prefetched, as in CI.
+        subprocess.run(
+            [
+                sys.executable, "-m", "jupyterlite_core", "build",
+                "--contents", str(contents), "--output-dir", str(output),
+                "--pyodide-lock",
+                "--pyodide-lock-specs", "mne==1.13.2",
+                "--pyodide-lock-specs", "ipympl==0.9.8",
+                "--pyodide-lock-prefetch", "mne",
+                "--pyodide-lock-prefetch", "ipympl",
+                "--pyodide-lock-prefetch", "scikit-learn",
+            ],
+            cwd=build_dir,
+            check=True,
+        )
+
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/apply_lite_theme.py"), str(output)],
+        cwd=ROOT,
+        check=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

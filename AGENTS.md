@@ -1,85 +1,62 @@
-# Birkbeck EEG hands-on: project handoff
+# Birkbeck EEG hands-on: project notes
 
-## Goal and teaching sequence
+## What this is
 
-Turn the old EEG/NIRS workshop into one short, beginner-friendly practical:
-raw EEG → blink inspection → referencing and filtering → epochs → first
-event-related potential (ERP). Keep the conversational voice, short
-runnable cells, and prediction questions. Plan for roughly 60–75 minutes;
-the slot length, student's Python experience, and any live cap demo are
-still to be confirmed. Birkbeck's public [Neuroimaging Methods module](https://www.bbk.ac.uk/courses/modules/psyc/PSYC007H7)
-does not give an EEG-specific practical agenda.
+A short, beginner-friendly EEG practical, published as a JupyterLite site and
+built from three student notebooks:
 
-The [FieldTrip Oslo practical](https://www.fieldtriptoolbox.org/workshop/oslo2019/introduction/)
-is both the data source and the teaching model. Use **FieldTrip only**.
-Notebook 1 browses the raw recording first (ten seconds, eight minutes,
-trace browser), then decides on a reference and repairs the flat and noisy
-channels that are built into the FIF. It then handles bad moments: four
-movement intervals marked by hand, and blinks either annotated or repaired
-with ICA. Notebook 2 will finish with one standard-versus-deviant ERP
-comparison. Leave NIRS, batch pipelines, and time–frequency analysis
-outside these chapters.
+1. `notebooks/01-introduction.qmd` — the auditory oddball task, MNE's `Raw`
+   object, channel types, the electrode layout and the trace browser.
+2. `notebooks/02-cleaning.qmd` — band-pass filtering, bad channels, the three
+   reference figures, interpolation, movement and blink annotations, optional
+   ICA. Ends by saving a cleaned FIF.
+3. `notebooks/03-erp.qmd` — epoching, baseline correction, trial counts and a
+   standard-versus-deviant ERP.
 
-## Data and references
+Keep the conversational voice, short runnable cells and prediction questions.
+Notebook 2 writes `data/local/auditory_oddball_64_clean_raw.fif`; Notebook 3
+reopens it, so run them in order in the same browser.
 
-The active lesson uses `data/local/auditory_oddball_64_raw.fif`: the first
-eight continuous minutes at 250 Hz, 64 measured EEG channels selected to
-approximate BioSemi 64 coverage, two EOG channels (`HEOG` horizontal,
-`VEOG` vertical),
-and one set of annotations. The preparation also bakes in the teaching
-artifacts: four movement bumps on three EEG channels, one dead channel
-(`FC5`, zeros), and one noisy channel (`P4`, 250 µV of extra noise).
-Source attribution lives in `data/README.md`,
-not the student lesson. `python scripts/prepare_data.py`
-rebuilds it from the six EEG and aux BrainVision files in
-`old/fieldtrip-source/` plus the official `elec.mat` for the montage.
-See `data/README.md` for the source, units, and event codes. The source
-FIF keeps the acquisition reference and artifacts.
-Earlier datasets are archive material under `old/`.
+## Files
 
-- Acquisition notes say **right mastoid reference**, left mastoid ground.
-  The source header doesn't specify it, and the right mastoid isn't
-  available as a separate trace. Do not apply average referencing during
-  FIF preparation; the first demo needs the original reference.
-- Show one head and matching traces per cell: right-mastoid acquisition
-  reference (hollow schematic dot); mean of two recorded lateral scalp
-  electrodes `P9` and `P10` (near the mastoids, not actual mastoid
-  recordings); mean of the good EEG channels in the extract. Use the same
-  `C3` and `CP4` traces throughout. The teaching FIF uses approximate
-  BioSemi 64 names with the measured positions; exact template
-  positions are for display. The FIF carries the original-to-new lookup.
-- A common reference changes each waveform, but their pointwise
-  difference stays the same. The lesson checks this in code.
-- Notebook 1 detects candidates from `VEOG`, then displays one alongside
-  `Fp2` for review before marking it. Tone
-  markers are `STI101/1` and `STI101/2`: 259 standards and 51 deviants in
-  the crop. One deviant lacks the full −0.2 to +0.6 s epoch. The ERP
-  example uses `CP1`.
+- `notebooks/*.qmd` are the sources; `notebooks/*.ipynb` are the student
+  notebooks. Convert a changed source with `quarto convert`, then run
+  `python scripts/polish_notebook.py <notebook>`. The script drops the YAML
+  header and the `#|` cell options but keeps `:::` callout fences, which the
+  bundled JupyterLab Quarto extension renders.
+- `notebooks/00-lite-check.ipynb` is a browser sanity check, not a lesson.
+- `scripts/build_lite.py` stages the notebooks and the recording, builds the
+  JupyterLite site and applies the theme. `python -m http.server 8000
+  --directory dist` serves it.
+- `.github/workflows/deploy-lite.yml` publishes the site from `main` on push.
+- `data/README.md` documents the recording, its source and the event codes.
+  `scripts/prepare_data.py` rebuilds the teaching FIF from the BrainVision
+  files kept in `old/fieldtrip-source/` plus `elec.mat`.
+- `old/` holds local archives and is ignored by Git. Earlier editions live in
+  the `one-notebook` and `binder` branches.
 
-## Files and verification
+## The recording
 
-On `main`, GitHub Actions builds a JupyterLite site from the two student-facing
-notebooks and the teaching FIF and publishes it on GitHub Pages. The build
-locks the browser Python dependencies and preloads them when Pyodide starts.
-`environment.yml` sets up local JupyterLab and
-Quarto rendering.
+`data/local/auditory_oddball_64_raw.fif`: the first eight minutes at 250 Hz,
+64 measured EEG channels with BioSemi 64 names and measured positions, two EOG
+channels (`HEOG`, `VEOG`), and one set of annotations. The preparation bakes
+in four movement bumps, a dead channel (`FC5`) and a noisy channel (`P4`).
+Tone markers are `STI101/1` (259 standards) and `STI101/2` (51 deviants);
+one deviant lacks a full −0.2 to +0.6 s window. The ERP example uses `CP1`.
 
-`notebooks/01-inspect-and-clean.qmd` is the source of truth for Notebook 1.
-It writes `data/local/auditory_oddball_64_clean_raw.fif` when run in
-Jupyter. `notebooks/eeg-hands-on.qmd` is the ignored older all-in-one starter; use
-its epoching and ERP cells as material for Notebook 2. Run `quarto convert`
-then `python scripts/polish_notebook.py notebooks/01-inspect-and-clean.ipynb`
-for the student notebook; it replaces the YAML header with a Markdown title and
-drops the `#|` options, but keeps the `:::` callout fences, which the
-JupyterLab Quarto extension renders in the browser build. Use `quarto render`
-for worked HTML.
-The environment includes ipympl for the interactive MNE browser
-in JupyterLab. Students mark movement intervals on a browser copy, then
-transfer them to the working data. Test notebooks from their own
-directory. The HTML keeps static plots with worked selections.
+The acquisition reference is the **right mastoid** (left mastoid ground). It
+is not a separate trace in the file. Do not average-reference the FIF during
+preparation: the reference section compares the recorded reference first, then
+the mean of `P9` and `P10`, then the average of the good EEG channels. Those
+figures use the same `C3` and `CP4` traces throughout, and check that their
+pointwise difference does not change. The scalp map draws template positions
+on a display copy only.
 
-The publication target is
-[`TommasoGhilardi/HandsOn-EEG-Birkbeck`](https://github.com/TommasoGhilardi/HandsOn-EEG-Birkbeck).
-The teaching FIF is tracked so JupyterLite can serve it; `old/` and the rest of
-`data/local/` stay ignored. Redistribution terms for the FieldTrip recording
-and the participant's age should still be confirmed with the source.
+## JupyterLite constraints
+
+Everything runs in the browser through Pyodide: only packages already in the
+lock (`mne`, `ipympl`, `scikit-learn` and their dependencies) are available,
+so avoid adding dependencies or heavy optional packages. Interactive MNE
+figures are the main risk; the notebooks must fall back to worked selections
+(the four `BAD_motion` intervals) when the widget does not work. The notebooks
+read `../data/local/...`, because the kernel starts in `notebooks/`.

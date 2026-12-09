@@ -1,7 +1,5 @@
 /.pixi/
 /old/
-/notebooks/eeg-hands-on.qmd
-/notebooks/eeg-hands-on.ipynb
 *.fif
 
 # The teaching recording is tracked so JupyterLite can serve it. Everything
@@ -22,4 +20,3 @@ __pycache__/
 /dist-test/
 # JupyterLite build cache
 /.jupyterlite.doit.db
-
