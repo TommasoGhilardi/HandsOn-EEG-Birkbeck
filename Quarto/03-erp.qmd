@@ -17,13 +17,14 @@ going back to the file for each one.
 
 
 ```{python}
-from collections import Counter
 from pathlib import Path
 
+import ipympl
 import matplotlib.pyplot as plt
 import mne
 
 mne.set_log_level("WARNING")
+mne.viz.set_browser_backend("matplotlib")
 
 # The cleaned checkpoint written by the save cell in Notebook 2.
 clean_path = Path("../Data/local/auditory_oddball_64_clean_raw.fif")
@@ -31,18 +32,13 @@ raw = mne.io.read_raw_fif(clean_path, preload=True)
 raw
 ```
 
-### A final artifact check
-
-What did we mark last time? Let's count the intervals by their labels.
-They'll matter when we cut out the trials.
-
-```{python}
-print(Counter(label for label in raw.annotations.description if label.startswith("BAD_")))
-```
-
 ## Epoching
 
 ### From annotations to events
+
+First we need to turn our annotations into **events**. Why?
+
+<img src="https://media.tenor.com/HewFmNRxtT4AAAAM/why-persian-room-cat-guardian.gif" alt="A Persian cat looking puzzled." width="181" align="right">
 
 An annotation can span a whole interval. To cut trials we need an exact
 sample to call time zero. `events_from_annotations()` turns the two tone
@@ -51,9 +47,8 @@ number, and the last is our numeric code. We leave the button presses
 out of this tone-locked average.
 
 ```{python}
-tone_markers = {"STI101/1": 1, "STI101/2": 2}
-events, _ = mne.events_from_annotations(raw, event_id=tone_markers)
-conditions = {"standard": 1, "deviant": 2}
+events, event_id = mne.events_from_annotations(raw, event_id={"STI101/1": 1, "STI101/2": 2})
+conditions = {"standard": event_id["STI101/1"], "deviant": event_id["STI101/2"]}
 print(events[:5])
 ```
 
@@ -64,34 +59,52 @@ from −200 to +600 ms around a tone. We use the pre-tone voltage as a
 baseline: subtract its mean from that trial so the baseline averages to
 zero in each epoch.
 
-MNE skips any trial whose window overlaps a `BAD_` annotation. We'll
-also try a **150 µV peak-to-peak** rule: within an epoch, if any EEG
-channel swings more than that from minimum to maximum, drop the trial.
-It's a teaching choice. Check what it does to both conditions.
+MNE skips any trial whose window overlaps one of the `BAD_` intervals
+we marked in Notebook 2. It also needs the full window around each tone.
+Let's see how many epochs we get for each condition.
 
 ```{python}
 epochs = mne.Epochs(
     raw, events, event_id=conditions, tmin=-0.2, tmax=0.6,
     picks="eeg", baseline=(None, 0), reject_by_annotation=True, preload=True,
 )
-print("After checking BAD_ intervals and recording edges:")
-print(Counter(reason for trial in epochs.drop_log for reason in trial))
-```
-
-```{python}
-before_threshold = {name: len(epochs[name]) for name in conditions}
-epochs.drop_bad(reject={"eeg": 150e-6})  # MNE uses volts.
-
-for name, code in conditions.items():
-    recorded = (events[:, 2] == code).sum()
-    print(f"{name}: {recorded} tones, {before_threshold[name]} complete usable windows, "
-          f"{len(epochs[name])} kept after the amplitude check")
+print(epochs)
 ```
 
 The marker count includes a deviant near the end of the recording that
-doesn't have a full 600 ms of EEG after it. Look for `TOO_SHORT` in the
-drop reasons. Why might a tone be discarded even if the onset itself
-doesn't fall inside a bad interval?
+doesn't have the full 600 ms of EEG after it. Why might a tone be left out
+even if the onset itself doesn't fall inside a bad interval?
+
+### Manual rejection
+
+<img src="https://i.redd.it/numvzf28fcse1.jpeg" alt="A man making a timeout sign." width="116">
+
+We've filtered, flagged bad segments, and epoched. There's one last thing
+worth doing before we compute ERPs: a quick manual scroll through the epochs
+to catch anything that slipped through.
+
+Click **a trace inside a trial** to mark it as bad; click it again if you
+change your mind. Look for something obvious, like a sharp jump across
+several channels. If you're unsure, keep it. When you're done, close the
+browser yourself and check the counts below before averaging.
+
+```{python}
+#| eval: false
+%matplotlib widget
+epochs.plot(scalings={"eeg": 100e-6});
+```
+
+```{python}
+#| eval: false
+%matplotlib inline
+```
+
+The report uses the epochs from the previous section without any manual
+marks. If you skip the browser, you can do the same.
+
+```{python}
+print(epochs)
+```
 
 ## What is an ERP?
 
@@ -106,60 +119,56 @@ An average can also preserve a repeating **artifact**. Remember that
 our participant pressed a button after the deviant. Anything reliably
 timed to the tone can contribute to the waveform.
 
-### Look at individual trials and their average
-
-The light lines are the first eight usable deviant trials at `CP1`.
-The dark line averages all the usable deviants. Look at how different
-the individual traces are, even though they're aligned to the same event.
+Let's average the usable trials separately for each tone. MNE calls
+each average an **`Evoked` object**.
 
 ```{python}
-channel = "CP1"
-deviant_trials = epochs["deviant"]
-trial_traces = deviant_trials[:8].get_data(picks=[channel], units="uV")[:, 0, :]
-
-standard = epochs["standard"].average()
-deviant = deviant_trials.average()
-
-times_ms = epochs.times * 1000
-fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
-ax.plot(times_ms, trial_traces.T, color="0.7", alpha=0.55, lw=0.8)
-ax.plot(times_ms, deviant.get_data(picks=[channel], units="uV")[0],
-        color="#B45D27", label=f"Average of {deviant.nave} deviants")
-ax.axvline(0, color="0.35", ls="--")
-ax.set(xlabel="Time from tone onset (ms)", ylabel=f"{channel} (µV)")
-ax.legend(frameon=False)
-plt.show()
+evoked_standard = epochs["standard"].average()
+evoked_deviant = epochs["deviant"].average()
 ```
 
 ## Plot the ERPs
 
-MNE calls each average an **`Evoked` object**. We can ask for its data with
-`get_data()`, just as we did for `Raw` and `Epochs`. Overlay the standard
-and deviant averages, then subtract the standard from the deviant.
+Let's look at both conditions:
 
 ```{python}
-difference = mne.combine_evoked([deviant, standard], weights=[1, -1])
+fig, axes = plt.subplots(1, 2, figsize=(14, 8))
 
-fig, ax = plt.subplots(figsize=(8, 3.5), layout="constrained")
-for label, evoked in [
-    (f"Standard ({standard.nave} trials)", standard),
-    (f"Deviant ({deviant.nave} trials)", deviant),
-    ("Deviant − standard", difference),
-]:
-    trace = evoked.get_data(picks=[channel], units="uV")[0]
-    ax.plot(evoked.times * 1000, trace, label=label)
+evoked_standard.plot(axes=axes[0], show=False)
+axes[0].set_title("Standard")
 
-ax.axvline(0, color="0.35", ls="--")
-ax.axhline(0, color="0.75", lw=0.8)
-ax.set(xlabel="Time from tone onset (ms)", ylabel=f"{channel} (µV)")
-ax.legend(frameon=False)
+evoked_deviant.plot(axes=axes[1], show=False)
+axes[1].set_title("Deviant")
+
 plt.show()
 ```
 
-When do the averages start to separate? Try changing `CP1` to `Fz` in
-the previous section and rerun the plots. If a difference looks large at
-one electrode and small at another, which plot would you want to see
-before giving the peak a name?
+Messy, right? Every line is one channel — 64 of them, all on top of each
+other. Let's focus on the channels where we'd expect the effect to show up.
+
+### Look for the mismatch negativity
+
+The **mismatch negativity (MMN)** is an early difference over the
+front and centre of the scalp: the deviant response is more negative
+than the standard response. We'll compare the two conditions over
+`FC1`, `FCz`, `FC2`, and `Cz`. With `combine="mean"`, each line is the
+average of those four channels for one condition.
+
+```{python}
+frontocentral_channels = ['FC1', 'FCz', 'FC2', 'Cz']
+
+mne.viz.plot_compare_evokeds(
+    {'Standard': evoked_standard, 'Deviant': evoked_deviant},
+    picks=frontocentral_channels,
+    combine='mean',
+    title='ERP Comparison: Standard vs. Deviant Tone',
+    colors={'Standard': 'crimson', 'Deviant': 'dodgerblue'}
+)
+```
+
+The FieldTrip worked example looks at the difference from **100 to
+170 ms** (0.100 to 0.170 s on this plot). Start there: is the deviant
+below the standard? Does the separation persist toward **250 ms**?
 
 ::: {.callout-note}
 ### What can we conclude?
@@ -171,10 +180,6 @@ alone doesn't tell us which of those changes caused it. Which part of
 the experiment would you change to find out?
 :::
 
-## Wrap-up
-
-You took continuous EEG, used tone markers to make baseline-corrected
-epochs, checked how many trials survived, and made a standard-versus-deviant
-ERP. If the result surprises you, go back to the trial counts or revisit
-one of the choices you made in Notebook 2.
+If the result surprises you, go back to the trial counts or revisit one
+of the choices you made in Notebook 2.
 

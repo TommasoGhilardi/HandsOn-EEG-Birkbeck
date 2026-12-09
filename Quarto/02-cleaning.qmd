@@ -23,13 +23,12 @@ import mne
 import numpy as np
 
 mne.set_log_level("WARNING")
+mne.viz.set_browser_backend("matplotlib")
 
 # Same file as Notebook 1; the kernel starts in notebooks/.
 data_path = Path("../Data/local/auditory_oddball_64_raw.fif")
 raw = mne.io.read_raw_fif(data_path)
 working = raw.copy().load_data()
-onsets = raw.annotations.onset - raw.first_time
-codes = raw.annotations.description
 ```
 
 ## Filter the data
@@ -44,23 +43,15 @@ Filters aren't a hard wall, and a smoother trace isn't automatically a
 cleaner one. Watch what changes and what survives.
 
 ```{python}
-filter_start, filter_stop = working.time_as_index([26, 30], use_rounding=True)
-before = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
-
-working.filter(l_freq=0.1, h_freq=30, picks="eeg", n_jobs=1)  # Leave the eye channels alone.
-after = working.get_data(picks=["CP4"], start=filter_start, stop=filter_stop, units="uV")[0]
+working.filter(l_freq=0.1, h_freq=30, picks="eeg");
 ```
 
-Now plot exactly the same window. Filtering changes `working` directly;
+Try the same window before and after filtering. Filtering changes `working` directly;
 if you want to try a different cutoff, start again from `raw.copy().load_data()`.
 
 ```{python}
-fig, axes = plt.subplots(2, 1, sharex=True, sharey=True, figsize=(8, 3.4), layout="constrained")
-for ax, title, signal in zip(axes, ["Before filtering", "After 0.1–30 Hz"], [before, after]):
-    ax.plot(working.times[filter_start:filter_stop], signal - np.median(signal))
-    ax.set(title=title, ylabel="CP4 (µV)")
-axes[-1].set_xlabel("Recording time (s)")
-plt.show()
+raw.copy().pick("CP4").plot(start=26, duration=4, scalings={"eeg": 100e-6}, title="Before filtering");
+working.copy().pick("CP4").plot(start=26, duration=4, scalings={"eeg": 100e-6}, title="After filtering");
 ```
 
 ## Identify bad channels
@@ -100,7 +91,7 @@ Next, MNE's **Local Outlier Factor** looks for signals that stand out
 from other channels. Leave the flat candidates out of this comparison.
 
 ```{python}
-eeg_names = [name for name, kind in zip(raw.ch_names, raw.get_channel_types()) if kind == "eeg"]
+eeg_names = quality_segment.copy().pick("eeg").ch_names
 non_flat = [name for name in eeg_names if name not in flat_channels]
 noisy_channels = mne.preprocessing.find_bad_channels_lof(
     quality_segment, picks=non_flat, threshold=2,
@@ -113,28 +104,11 @@ print("Noisy candidates:", noisy_channels)
 Here the cut-offs are deliberately simple. A word of caution: no
 automatic method is perfect. Frontal electrodes are closer to the eyes
 and muscles, and can look noisier even when they're recording exactly as
-expected. Let's look at two stretches of the recording before deciding.
+expected. Let's compare the candidates with `C3` before deciding.
 
 ```{python}
-# Include C3 as an example of an ordinary EEG channel.
 suspects = flat_channels + ["C3"] + noisy_channels
-fig, axes = plt.subplots(
-    len(suspects), 2, figsize=(9, 4.6), sharex="col", sharey=True,
-    squeeze=False, layout="constrained",
-)
-
-# Each column is a different two-second window; each row is one channel.
-for column, (window_start, window_end) in enumerate([(20, 22), (30, 32)]):
-    start, stop = raw.time_as_index([window_start, window_end], use_rounding=True)
-    signals = raw.get_data(picks=suspects, start=start, stop=stop, units="uV")
-    axes[0, column].set_title(f"{window_start}–{window_end} s")
-    for ax, name, signal in zip(axes[:, column], suspects, signals):
-        ax.plot(raw.times[start:stop], signal - np.median(signal), lw=0.8)  # Centre for display.
-        if column == 0:
-            ax.set_ylabel(f"{name}\n(µV)")
-    axes[-1, column].set_xlabel("Recording time (s)")
-axes[0, 0].set_ylim(-180, 180)  # the noisy channel runs off this scale
-plt.show()
+raw.copy().pick(suspects).plot(start=20, duration=10, scalings={"eeg": 250e-6});
 ```
 
 One channel has taken the afternoon off; another is doing far too much —
@@ -271,17 +245,12 @@ for label, demo in [("P9/P10", paired), ("Average", averaged)]:
 gains if the bad channels are left in the average reference.
 
 ```{python}
-start, stop = working.time_as_index([20, 22], use_rounding=True)
-short_window = mne.io.RawArray(working.get_data(start=start, stop=stop), working.info)
-
 # Clear the flags on one copy so its average includes the bad channels.
-unchecked = short_window.copy()
+unchecked = reference_demo.copy()
 unchecked.info["bads"] = []
 unchecked.set_eeg_reference("average")
-checked = short_window.copy().set_eeg_reference("average")  # This copy keeps the flags.
 
-# Measure how much that choice changed CP4, in microvolts.
-shift = (unchecked.get_data(picks=["CP4"]) - checked.get_data(picks=["CP4"]))[0] * 1e6
+shift = unchecked.get_data(picks="CP4", units="uV") - averaged.get_data(picks="CP4", units="uV")
 print(f"Including the bad channels changes CP4 by up to {np.abs(shift).max():.1f} µV.")
 ```
 
@@ -319,27 +288,12 @@ print("Interpolated:", repaired_channels)
 those channels back into measurements. What the electrode recorded is gone
 — interpolation doesn't undo the damage, it fills the gap with a guess
 built from the surrounding electrodes. So does the guess look believable?
-Compare each repaired channel with two of its neighbours, on the same
-scale.
+Compare the repaired `FC5` and `P4` with nearby electrodes, on the same scale.
 
 ```{python}
-neighbours = {"FC5": ["FC3", "F7"], "P4": ["CP2", "P8"]}
-start, stop = working.time_as_index([30, 32], use_rounding=True)
-
-fig, axes = plt.subplots(
-    len(repaired_channels), 1, sharex=True, figsize=(8, 3.6), layout="constrained",
-)
-for ax, name in zip(axes, repaired_channels):
-    # Draw the repaired trace in orange and its neighbours in grey.
-    for channel, style in [(name, dict(color="#A74B1E", lw=1.4)), *[
-        (other, dict(color="0.6", lw=0.9)) for other in neighbours[name]
-    ]]:
-        signal = working.get_data(picks=[channel], start=start, stop=stop, units="uV")[0]
-        ax.plot(working.times[start:stop], signal - np.median(signal), label=channel, **style)
-    ax.set_ylabel(f"{name} (µV)")
-axes[0].legend(frameon=False, ncol=3)
-axes[-1].set_xlabel("Recording time (s)")
-plt.show()
+working.copy().pick(["FC5", "FC3", "P4", "CP2"]).plot(
+    start=30, duration=2, scalings={"eeg": 100e-6},
+);
 ```
 
 The repaired trace has the right size and the right rhythm, and it looks
@@ -371,7 +325,6 @@ motion_channels = ["C3", "CP4", "CP1", "VEOG"]
 from matplotlib.backend_bases import KeyEvent
 
 %matplotlib widget
-mne.viz.set_browser_backend("matplotlib")
 
 # Draw on a copy of the raw traces so the original recording stays untouched.
 motion_view = raw.copy().pick(motion_channels)
@@ -427,50 +380,20 @@ working.annotations.append(
 print(f"{len(motion_starts)} BAD_motion intervals")
 ```
 
-#### Which tones started during movement?
-
-This check looks at the tone onsets. In Notebook 3, we'll check the whole
-epoch around each onset, so a tone can also be rejected if movement starts
-just before or after it.
-
-```{python}
-# Keep standard and deviant tones, leaving out button presses.
-tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
-
-# Compare each tone time with all four movement intervals.
-overlapping_tones = tone_onsets[
-    ((tone_onsets[:, None] >= motion_starts) & (tone_onsets[:, None] < motion_ends)).any(axis=1)
-]
-print("Tone onsets inside BAD_motion intervals (s):", overlapping_tones.round(3))
-```
-
-Once you've transferred the intervals, close the browser and return to
-inline plots.
+Once you've transferred the intervals, close the browser yourself, then
+run this cell to return to inline plots.
 
 ```{python}
 #| eval: false
-if "motion_browser" in globals():
-    plt.close(motion_browser)
 %matplotlib inline
 ```
 
+#### Which tones started during movement?
+
 ```{python}
-start, stop = raw.time_as_index([62, 91], use_rounding=True)
-motion_signals = raw.get_data(picks=motion_channels, start=start, stop=stop) * 1e6
-fig, axes = plt.subplots(4, 1, sharex=True, sharey=True, figsize=(9, 5.4), layout="constrained")
-
-# Use the same shading and tone markers on every trace.
-for ax, name, signal in zip(axes, motion_channels, motion_signals):
-    ax.plot(raw.times[start:stop], signal - np.median(signal), color="#375D89")
-    for begin, end in zip(motion_starts, motion_ends):
-        ax.axvspan(begin, end, color="#B45D27", alpha=0.18)
-    for tone in overlapping_tones:
-        ax.axvline(tone, color="0.3", ls="--")
-    ax.set_ylabel(f"{name}\n(µV)")
-
-axes[0].set_title("Marked movement intervals (shaded); overlapping tones (dashed)")
-axes[-1].set_xlabel("Recording time (s)")
-plt.show()
+working.copy().pick(motion_channels).plot(
+    start=62, duration=29, scalings={"eeg": 500e-6, "eog": 500e-6},
+);
 ```
 
 In the worked example the tone at **88.784 s** sits inside the strongest movement
@@ -481,8 +404,7 @@ we turn the tone markers into trials.
 
 The movements above were one-offs. Blinks are the opposite problem: the
 same stereotyped deflection, dozens of times, mostly over the front of the
-head. They were in the whole-recording overview as slow swings. We don't
-have to hunt for them by eye — MNE can find candidates in the **vertical
+head. We don't have to hunt for them by eye — MNE can find candidates in the **vertical
 eye channel**, `VEOG`. It filters that channel for detection and returns
 peak samples. These are leads, not labels: a glance sideways can trigger
 the detector too.
@@ -513,24 +435,14 @@ blink_window = (max(0, blink_peak - 1), min(raw.times[-1], blink_peak + 1))
 blink_start, blink_end = max(0, blink_peak - 0.2), min(raw.times[-1], blink_peak + 0.2)
 print(f"Candidate {candidate_number}: {blink_peak:.3f} s")
 
-# Read the same sample window from all three channels.
-start, stop = raw.time_as_index(blink_window, use_rounding=True)
 blink_channels = ["Fp2", "VEOG", "HEOG"]
-blink_traces = raw.get_data(picks=blink_channels, start=start, stop=stop)
-```
-
-```{python}
-fig, axes = plt.subplots(3, 1, sharex=True, figsize=(8, 4.8), layout="constrained")
-for ax, channel, signal in zip(axes, blink_channels, blink_traces):
-    ax.plot(raw.times[start:stop], (signal - np.median(signal)) * 1e6)
-    ax.axvline(blink_peak, color="0.5", ls="--", lw=1)
-    ax.set_ylabel(f"{channel} (µV)")
-axes[-1].set_xlabel("Recording time (s)")
-plt.show()
+raw.copy().pick(blink_channels).plot(
+    start=blink_window[0], duration=blink_window[1] - blink_window[0],
+);
 ```
 
 That's a genuine eye artifact: big, frontal, and nothing like the EEG
-around it. Note the scale on each panel — `VEOG` swings by hundreds of
+around it. Check the scale — `VEOG` swings by hundreds of
 microvolts while `HEOG` barely moves. Now, what do we do with it? There are
 two defensible answers, and they cost different things.
 
@@ -562,21 +474,9 @@ working.annotations.append(
 ```
 
 ```{python}
-# Read the eye trace and find the tone closest to the blink.
-start, stop = working.time_as_index(blink_window, use_rounding=True)
-eye_trace = working.get_data(picks=["VEOG"], start=start, stop=stop, units="uV")[0]
-tone_onsets = onsets[np.isin(codes, ["STI101/1", "STI101/2"])]
-nearest_tone = tone_onsets[np.argmin(np.abs(tone_onsets - blink_peak))]
-
-# Shade the bad interval; draw the tone marker only if it's in view.
-fig, ax = plt.subplots(figsize=(8, 2.3), layout="constrained")
-ax.plot(working.times[start:stop], eye_trace - np.median(eye_trace))
-ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.2, label="BAD_blink")
-if blink_window[0] <= nearest_tone <= blink_window[1]:
-    ax.axvline(nearest_tone, color="0.35", ls="--", label="Tone onset")
-ax.set(xlabel="Recording time (s)", ylabel="VEOG (µV)")
-ax.legend(frameon=False)
-plt.show()
+working.copy().pick(blink_channels).plot(
+    start=blink_window[0], duration=blink_window[1] - blink_window[0],
+);
 ```
 
 ::: {.callout-note}
@@ -663,58 +563,25 @@ ica.plot_components(picks=[blink_component], show=False)
 plt.show()
 ```
 
-Now compare the **component time course** with `VEOG` during the
-blink we marked earlier. Check the timing and shape before deciding
-whether to remove the suggested component. The sign of an ICA component
-is arbitrary, so the two peaks don't have to point in the same direction.
+Now look at the **component time course** around the blink we marked
+earlier. Does it peak at the same time as `VEOG`? The sign of an ICA
+component is arbitrary, so the peaks don't have to point the same way.
 
 ```{python}
-before_ica = ica_input.copy().crop(*blink_window, include_tmax=False)
-component_trace = ica.get_sources(before_ica).get_data()[blink_component]
-eye_trace = before_ica.get_data(picks=["VEOG"], units="uV")[0]
-times = blink_window[0] + before_ica.times  # Put the cropped trace back on the recording clock.
-```
-
-```{python}
-fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
-axes[0].plot(times, component_trace, color="#375D89")
-axes[0].set_ylabel(f"ICA{blink_component:03d}\n(a.u.)")
-axes[1].plot(times, eye_trace - np.median(eye_trace), color="#A74B1E")
-axes[1].set(ylabel="VEOG (µV)", xlabel="Recording time (s)")
-for ax in axes:
-    ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.15)
-plt.show()
+ica.plot_sources(ica_input, picks=[blink_component], start=blink_window[0], stop=blink_window[1]);
 ```
 
 ### Apply your selection and check the result
 
-Try removing this component on a copy. Do the large eye-related
-deflections shrink? Is there still EEG outside the blink? Compare the
-same channel on the same scale rather than just looking for a smoother
-line. The eye channel stays as it was.
+MNE can overlay the signal before and after removing the component.
+Do the large eye-related deflections shrink? Is there still EEG
+outside the blink?
 
 ```{python}
-after_ica = ica.apply(before_ica.copy(), exclude=[blink_component])
-eeg_before = before_ica.get_data(picks=["Fp2"], units="uV")[0]
-eeg_after = after_ica.get_data(picks=["Fp2"], units="uV")[0]
-```
-
-```{python}
-fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 3.4), layout="constrained")
-
-# Top: compare before and after using the same baseline.
-baseline_uv = np.median(eeg_before)
-axes[0].plot(times, eeg_before - baseline_uv, label="Before ICA")
-axes[0].plot(times, eeg_after - baseline_uv, label="After ICA selection")
-axes[0].set_ylabel("Fp2 (µV)")
-axes[0].legend(frameon=False)
-
-# Bottom: show the eye trace for timing. Shade the marked blink in both panels.
-axes[1].plot(times, eye_trace - np.median(eye_trace), color="#A74B1E")
-axes[1].set(ylabel="VEOG (µV)", xlabel="Recording time (s)")
-for ax in axes:
-    ax.axvspan(blink_start, blink_end, color="#C44E52", alpha=0.15)
-plt.show()
+ica.plot_overlay(
+    ica_input, exclude=[blink_component], picks=["Fp2"],
+    start=blink_window[0], stop=blink_window[1],
+);
 ```
 
 ## Wrap-up

@@ -15,7 +15,7 @@ The 64 EEG sites are matched one-to-one to MNE's `biosemi64` template
 by direction on a sphere, with the teaching examples' channels retained.
 The FIF uses those 10–10 names and keeps each electrode's measured
 coordinates; there is no spatial interpolation during export. The student
-head map draws the template positions on a display copy only.
+head map uses those measured positions.
 
 The EEG and auxiliary inputs are the two matched BrainVision triplets
 (`.vhdr`, `.vmrk`, and `.eeg`) from the [official download folder][files].
@@ -48,7 +48,8 @@ recording; Notebook 2 flags `FC5` and `P4` as bad, interpolates them, marks
 four `BAD_motion` intervals in the MNE browser, and marks one detected blink
 as `BAD_blink`. The lesson provides worked intervals in case the interactive
 browser is unavailable. Notebook 3 leaves out trials that overlap those
-annotations or exceed the 150 µV peak-to-peak check.
+annotations or lack a full epoch window. Students can then review the
+remaining epochs in MNE's browser and mark individual trials to leave out.
 
 `local/auditory_oddball_64_raw.fif` is tracked in this repository so that a
 JupyterLite can serve the recording; the BrainVision inputs and the earlier

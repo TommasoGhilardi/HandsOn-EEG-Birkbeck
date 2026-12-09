@@ -46,15 +46,16 @@ reopens it, so run them in order in the same browser.
 channels (`HEOG`, `VEOG`), and one set of annotations. The preparation bakes
 in four movement bumps, a dead channel (`FC5`) and a noisy channel (`P4`).
 Tone markers are `STI101/1` (259 standards) and `STI101/2` (51 deviants);
-one deviant lacks a full −0.2 to +0.6 s window. The ERP example uses `CP1`.
+one deviant lacks a full −0.2 to +0.6 s window. The ERP comparison looks at
+the early mismatch response over `FC1`, `FCz`, `FC2`, and `Cz`.
 
 The acquisition reference is the **right mastoid** (left mastoid ground). It
 is not a separate trace in the file. Do not average-reference the FIF during
 preparation: the reference section compares the recorded reference first, then
 the mean of `P9` and `P10`, then the average of the good EEG channels. Those
 figures use the same `C3` and `CP4` traces throughout, and check that their
-pointwise difference does not change. The scalp map draws template positions
-on a display copy only.
+pointwise difference does not change. The scalp map uses the measured
+positions in the teaching FIF.
 
 ## JupyterLite constraints
 

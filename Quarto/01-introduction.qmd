@@ -24,9 +24,9 @@ can make your own decisions rather than follow a recipe blindly.
 import ipympl
 import matplotlib.pyplot as plt
 import mne
-import numpy as np
 
 mne.set_log_level("WARNING")
+mne.viz.set_browser_backend("matplotlib")
 ```
 
 ## What was the participant doing?
@@ -112,13 +112,10 @@ print("Channels marked bad:", raw.info["bads"])
 is a method (with parentheses). You'll forget the parentheses at some
 point — everyone does.
 
-This file has two kinds of channel. Print every channel, grouped by type:
+Let's see what kind of signal each channel records:
 
 ```{python}
-channel_types = raw.get_channel_types()
-for kind in dict.fromkeys(channel_types):  # Unique types, in file order.
-    names = [name for name, channel_type in zip(raw.ch_names, channel_types) if channel_type == kind]
-    print(f"{kind} ({len(names)}): {', '.join(names)}")
+raw.get_channel_types()
 ```
 
 **64 EEG channels** cover the scalp evenly. The **two EOG channels** are not
@@ -184,127 +181,67 @@ the sound, what should count as time zero?
 
 ## Where are the electrodes?
 
-MNE keeps track of electrode locations using a **montage**: a map that
-links each channel name to a position on the head. Without it, MNE can
-read the voltages but has no idea where on the scalp they came from —
-which rules out scalp maps and interpolation later on. Our 64 EEG
-electrodes follow the familiar **64-site 10–10 layout**, so let's load
-that layout and draw it.
+MNE calls the map of electrode positions a **montage**. The measured
+positions are already in our recording. Let's draw them.
 
 ```{python}
-# Match only EEG channel names; the eye channels don't belong on the scalp map.
-eeg_names = [
-    name for name, kind in zip(raw.ch_names, raw.get_channel_types()) if kind == "eeg"
-]
-standard_montage = mne.channels.make_standard_montage("biosemi64")
-if set(eeg_names) != set(standard_montage.ch_names):
-    raise ValueError("Rebuild the teaching FIF to use the 10–10 channel names; see data/README.md.")
-display_raw = raw.copy().set_montage(standard_montage)  # Use the template only for drawings.
-```
-
-```{python}
-fig, ax = plt.subplots(figsize=(7.2, 6.5), layout="constrained")
-display_raw.plot_sensors(ch_type="eeg", show_names=True, axes=ax, show=False)
-ax.set_title("64-site 10–10 electrode layout")
-plt.show()
+raw.plot_sensors(show_names=True);
 ```
 
 There's your scalp: `Fp2` at the front, `C3` on the left, `CP4` on the
 right, `O1` at the back. Those are the names we'll use in the code, and
-the ones you'll see in the trace browser. The drawing uses a copy of the
-recording, so the picture never touches the signals or the positions
-stored with them.
+the ones you'll see in the trace browser.
 
 ## Let's look at the data
 
-Now for the part everyone actually wants to do: **looking at the data**.
-EEG amplitudes are tiny — we're talking microvolts — so the scale decides
-what you see. The values in MNE are in volts; we multiply by `1e6` to plot
-them in microvolts (µV). Here are ten seconds of six channels, drawn one
-above the other with a fixed offset so they don't overlap.
+### Raw signal
 
-```{python}
-# Pick six channels and turn the time window into sample indices.
-eeg_overview = ["Fp2", "Fz", "C3", "Cz", "CP4", "O1"]
-start, stop = raw.time_as_index([1, 11], use_rounding=True)
-signals = raw.get_data(picks=eeg_overview, start=start, stop=stop, units="uV")
-
-# Stack the traces 150 µV apart so they don't sit on top of each other.
-spacing = 150
-fig, ax = plt.subplots(figsize=(9, 4.2), layout="constrained")
-for row, signal in enumerate(signals):
-    ax.plot(raw.times[start:stop], signal - np.median(signal) + row * spacing, lw=0.8)
-ax.set(
-    xlabel="Recording time (s)", ylabel="",
-    yticks=spacing * np.arange(len(eeg_overview)), yticklabels=eeg_overview,
-)
-plt.show()
-```
-
-Ten seconds is less than 2% of the file. Let's zoom out and look at the
-whole eight minutes. Two traces are enough to start with: `Cz` at the top
-of the head, and `VEOG`, which sits next to the eye.
-
-```{python}
-fig, axes = plt.subplots(2, 1, sharex=True, figsize=(9, 3.6), layout="constrained")
-for ax, name in zip(axes, ["Cz", "VEOG"]):
-    signal = raw.get_data(picks=[name], units="uV")[0]
-    ax.plot(raw.times, signal - np.median(signal), lw=0.3)
-    ax.set_ylabel(f"{name} (µV)")
-axes[-1].set_xlabel("Recording time (s)")
-plt.show()
-```
-
-Eight minutes is a lot to take in at once, and this view hides the detail
-inside each second. That's what the trace browser is for: it shows a window
-at a time and lets you move along the recording.
-
-### Explore the traces in MNE's browser
-
-Here's MNE's trace browser, with the standard trigger markers along the
-bottom. The HTML report shows a still image; in JupyterLab the next cell
-opens the scrollable version.
-
-```{python}
-mne.viz.set_browser_backend("matplotlib")
-
-# Put these channels on screen first; keep the rest available by scrolling.
-browser_channels = ["Fp2", "Fz", "C3", "Cz", "CP4", "Pz", "O1", "VEOG", "HEOG"]
-first_channels = [raw.ch_names.index(name) for name in browser_channels]
-order = first_channels + [i for i in range(len(raw.ch_names)) if i not in first_channels]
-browser_options = dict(start=0, duration=10, n_channels=9, order=order, block=False)
-snapshot = display_raw.copy().plot(**browser_options, show=False)
-snapshot.set_size_inches(10, 5)
-plt.show()
-```
-
-In JupyterLab, run the next cell for the scrollable version. Click inside the plot
-and use **← / →** to move through time, **↑ / ↓** to see more channels, or
-**+ / −** to change the scale. Both eye channels are on that first screen,
-below the EEG, so you can compare them with the frontal channels when a blink
-or a sideways glance appears. This is a viewing copy, so nothing you do here
-changes the recording.
+We've explored the structure and learned the electrode names. Now for the
+part everyone actually wants to do: **looking at the data**.
 
 ```{python}
 #| eval: false
 %matplotlib widget
-browser = display_raw.copy().plot(**browser_options)
 ```
+
+```{python}
+raw.plot();
+```
+
+Two things you'll notice straight away:
+
+1. **The signal looks chaotic until you adjust the scale.** EEG amplitudes
+   are tiny — we're talking microvolts. If the scale is off, you might see
+   flat lines or a wall of noise.
+2. **There are coloured markers on the plot.** Those are the annotations
+   we looked at earlier. Find the ones that mark the tone onsets.
 
 ### Getting the scale right
 
-A trace can look flat when the voltage range on screen is too wide. Zoom in
-with **+** before deciding a channel is dead, and keep the channels you
-compare on the same scale.
+EEG signals are measured in microvolts (µV) — millionths of a volt. Use
+the **+** and **−** keys to change the scale. If a trace looks flat, zoom in.
+If the traces overlap so much that you can't tell them apart, zoom out.
 
-When you're done exploring, run this cell to close the browser and switch
-back to ordinary inline plots. In the HTML report, use the static figure
-above.
+You can also set the scale when you open the plot. Try this instead of the
+first `raw.plot()` call:
 
 ```{python}
 #| eval: false
-if "browser" in globals():
-    plt.close(browser)
+raw.plot(scalings={"eeg": 100e-6});  # 100 µV
+```
+
+The `100e-6` is 100 µV in scientific notation. MNE stores EEG in volts,
+so we give the scale in volts too. Use the same scale when you compare
+channels.
+
+Go ahead and explore before moving on. Use **← / →** to move through time
+and **↑ / ↓** to see more channels. Scroll down to find `HEOG` and `VEOG`.
+
+When you're done exploring, close the browser yourself. Run this cell to
+switch back to ordinary inline plots.
+
+```{python}
+#| eval: false
 %matplotlib inline
 ```
 
