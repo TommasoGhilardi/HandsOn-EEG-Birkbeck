@@ -1,0 +1,19 @@
+[workspace]
+name = "birkbeck-eeg-quarto"
+channels = ["conda-forge"]
+platforms = ["win-64", "osx-64", "osx-arm64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+quarto = "1.10.*"
+python = "3.12.*"
+ipykernel = "*"
+nbclient = "*"
+pyyaml = "*"
+mne-base = "==1.13.2"
+numpy = "*"
+matplotlib-base = "*"
+scikit-learn = "*"
+ipympl = "==0.9.8"
+
+[tasks]
+render = "quarto render"

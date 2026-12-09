@@ -1,6 +1,10 @@
 project:
   type: default
   output-dir: Reports
+  render:
+    - 01-introduction.qmd
+    - 02-cleaning.qmd
+    - 03-erp.qmd
 
 execute:
   warning: false
