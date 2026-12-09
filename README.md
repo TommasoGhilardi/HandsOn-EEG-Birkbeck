@@ -10,10 +10,10 @@ Python runs in your browser. The site loads the scientific packages at kernel
 startup, so there's no installation cell. The first launch still takes time to
 download the runtime, packages, and recording. If the interactive plot fails,
 try `notebooks/00-lite-check.ipynb` to check the browser kernel and widget
-separately.
+separately. The browser build bundles the JupyterLab Quarto extension, so the
+callouts in the notebooks render as boxes instead of raw `:::` fences.
 
-Code cells use Zenburn in both themes. Switch the surrounding interface under
-**Settings → Theme**.
+Switch the light or dark interface under **Settings → Theme**.
 
 ## Publish the browser version
 

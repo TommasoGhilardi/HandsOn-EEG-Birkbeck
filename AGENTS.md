@@ -69,7 +69,10 @@ It writes `data/local/auditory_oddball_64_clean_raw.fif` when run in
 Jupyter. `notebooks/eeg-hands-on.qmd` is the ignored older all-in-one starter; use
 its epoching and ERP cells as material for Notebook 2. Run `quarto convert`
 then `python scripts/polish_notebook.py notebooks/01-inspect-and-clean.ipynb`
-for the student notebook. Use `quarto render` for worked HTML.
+for the student notebook; it replaces the YAML header with a Markdown title and
+drops the `#|` options, but keeps the `:::` callout fences, which the
+JupyterLab Quarto extension renders in the browser build. Use `quarto render`
+for worked HTML.
 The environment includes ipympl for the interactive MNE browser
 in JupyterLab. Students mark movement intervals on a browser copy, then
 transfer them to the working data. Test notebooks from their own

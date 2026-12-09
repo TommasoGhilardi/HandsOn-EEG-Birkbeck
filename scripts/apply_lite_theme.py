@@ -4,7 +4,7 @@ Run after `jupyter lite build`:
 
     python scripts/apply_lite_theme.py dist
 
-It appends the DevStart palettes and shared editor and file-icon styles to the two
+It appends the DevStart palettes and the shared file-icon styles to the two
 built-in JupyterLab themes, adds the Outfit / Source Serif / JetBrains Mono
 import once, and names the site. Re-running is safe: the appended block is
 replaced, not duplicated.
@@ -48,12 +48,9 @@ def apply_theme(dist: Path, extension: str, source: Path) -> None:
     if FONT_IMPORT.strip() not in base[:2000]:
         base = FONT_IMPORT + base
     palette = source.read_text(encoding="utf-8")
-    shared_styles = "\n\n".join(
-        Path(path).read_text(encoding="utf-8").rstrip()
-        for path in ("theme/zenburn.css", "theme/file-icons.css")
-    )
+    file_icons = Path("theme/file-icons.css").read_text(encoding="utf-8")
     target.write_text(
-        f"{base.rstrip()}\n\n{MARKER}\n{palette.rstrip()}\n\n{shared_styles}\n",
+        f"{base.rstrip()}\n\n{MARKER}\n{palette.rstrip()}\n\n{file_icons}",
         encoding="utf-8",
     )
 

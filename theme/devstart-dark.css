@@ -105,3 +105,36 @@
 .jp-Notebook .jp-Cell.jp-mod-selected {
   box-shadow: inset 3px 0 0 #2dd4bf;
 }
+
+/* The Quarto extension tints callout headers for light mode only. */
+body[data-jp-theme-light="false"] .callout.callout-style-default {
+  background-color: #131a1a;
+  border-right-color: #263333;
+  border-top-color: #263333;
+  border-bottom-color: #263333;
+}
+body[data-jp-theme-light="false"] .callout .callout-header {
+  background-color: #1b292a;
+  opacity: 1;
+}
+body[data-jp-theme-light="false"] .callout-note .callout-header {
+  background-color: #16232f;
+}
+body[data-jp-theme-light="false"] .callout-tip .callout-header {
+  background-color: #14251e;
+}
+body[data-jp-theme-light="false"] .callout-warning .callout-header {
+  background-color: #2a2118;
+}
+body[data-jp-theme-light="false"] .callout-caution .callout-header {
+  background-color: #2a1d12;
+}
+body[data-jp-theme-light="false"] .callout-important .callout-header {
+  background-color: #2a171c;
+}
+body[data-jp-theme-light="false"] .callout .callout-title-container {
+  color: #f8fafc;
+}
+body[data-jp-theme-light="false"] .callout .callout-icon {
+  filter: invert(1) brightness(1.8);
+}

@@ -1,4 +1,9 @@
-"""Turn Quarto-only markup into Markdown that Jupyter can display."""
+"""Turn Quarto-only markup into Markdown that Jupyter can display.
+
+Quarto's callout fences stay as they are: the JupyterLab Quarto extension
+renders them in the browser build. Only the YAML front matter and the ``#|``
+cell options need changing.
+"""
 
 import argparse
 import json
@@ -9,20 +14,6 @@ import yaml
 
 
 FRONT_MATTER = re.compile(r"\A---\n(.*?)\n---\n*", re.DOTALL)
-CALLOUT = re.compile(
-    r"^::: \{\.callout-(\w+)\}\n(.*?)^:::[ \t]*$", re.MULTILINE | re.DOTALL
-)
-
-
-def quote_callout(match):
-    kind, body = match.groups()
-    lines = body.strip().splitlines()
-    heading = re.fullmatch(r"#{1,6} (.+)", lines[0]) if lines else None
-    if heading:
-        lines[0] = f"**{heading[1]}**"
-    else:
-        lines = [f"**{kind.title()}**", "", *lines]
-    return "\n".join(f"> {line}" if line else ">" for line in lines)
 
 
 def polish_cell(cell, first_cell):
@@ -35,7 +26,6 @@ def polish_cell(cell, first_cell):
             if fields.get("subtitle"):
                 heading += f"\n\n*{fields['subtitle']}*"
             source = f"{heading}\n\n{source[front_matter.end():]}"
-        source = CALLOUT.sub(quote_callout, source)
     elif cell["cell_type"] == "code":
         source = re.sub(r"\A(?:#\|[^\n]*\n)+\n?", "", source)
     return source
