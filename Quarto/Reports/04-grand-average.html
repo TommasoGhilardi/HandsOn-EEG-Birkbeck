@@ -2266,7 +2266,7 @@ font-family: inherit;
 <section id="open-the-participant-averages" class="level2">
 <h2 class="anchored" data-anchor-id="open-the-participant-averages">Open the participant averages</h2>
 <p>Last time we saved one person’s ERPs. Now we’ll open all ten. Use <code>glob(&quot;*-ave.fif&quot;)</code> to find the averages in <code>Data/clean/</code>. If you ran the save cell in Notebook 3, <code>001-ave.fif</code> contains the pair you made. Otherwise, it contains the supplied example.</p>
-<div id="83f9d162" class="cell" data-execution_count="1">
+<div id="fbef2c6e" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
@@ -2283,18 +2283,18 @@ font-family: inherit;
 </div>
 <div class="callout-body-container callout-body">
 <p>For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you’re running the <code>.qmd</code> locally and already have a viewer that works, you can skip this setup cell.</p>
-</div>
-</div>
-<div id="8ea43840" class="cell" data-execution_count="2">
+<div id="b77708df" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>mne.set_log_level(<span class="st">&quot;WARNING&quot;</span>)</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>mne.viz.set_browser_backend(<span class="st">&quot;matplotlib&quot;</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+</div>
+</div>
 <p>Find the ten participant files:</p>
-<div id="abb80f36" class="cell" data-execution_count="3">
+<div id="90bf122b" class="cell" data-execution_count="3">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>files <span class="op">=</span> <span class="bu">sorted</span>(Path(<span class="st">&quot;Data/clean&quot;</span>).glob(<span class="st">&quot;*-ave.fif&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>One file per person, two responses in each file: standard first, deviant second. Open each file once with MNE and put the two responses in separate lists.</p>
-<div id="86df8b59" class="cell" data-execution_count="4">
+<div id="9554499d" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>standards <span class="op">=</span> []</span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>deviants <span class="op">=</span> []</span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> <span class="bu">file</span> <span class="kw">in</span> files:</span>
@@ -2310,7 +2310,7 @@ font-family: inherit;
 <section id="looking-at-people-then-at-the-group" class="level2">
 <h2 class="anchored" data-anchor-id="looking-at-people-then-at-the-group">Looking at people, then at the group</h2>
 <p>First plot each person’s deviant response at <code>Pz</code>. Some wiggles line up; some don’t. What would we miss if we only looked at the average?</p>
-<div id="9d3a4b73" class="cell" data-execution_count="5">
+<div id="251f40a6" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">3</span>), layout<span class="op">=</span><span class="st">&quot;constrained&quot;</span>)</span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> evoked <span class="kw">in</span> deviants:</span>
 <span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    ax.plot(evoked.times <span class="op">*</span> <span class="dv">1000</span>, evoked.get_data(picks<span class="op">=</span><span class="st">&quot;Pz&quot;</span>, units<span class="op">=</span><span class="st">&quot;uV&quot;</span>)[<span class="dv">0</span>], alpha<span class="op">=</span><span class="fl">0.45</span>)</span>
@@ -2325,12 +2325,12 @@ font-family: inherit;
 </div>
 </div>
 <p>Now average the standards across people, and then the deviants. Each person gets one vote, even if some had more usable trials.</p>
-<div id="16bd7e50" class="cell" data-execution_count="6">
+<div id="adbdd5a4" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>grand_standard <span class="op">=</span> mne.grand_average(standards)</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>grand_deviant <span class="op">=</span> mne.grand_average(deviants)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Compare the two group curves over the same electrodes as in Notebook 3. Does the group picture look like the participant you worked on?</p>
-<div id="fd203ddd" class="cell" data-execution_count="7">
+<div id="c1bfa479" class="cell" data-execution_count="7">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>mne.viz.plot_compare_evokeds(</span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    {<span class="st">&quot;Standard&quot;</span>: grand_standard, <span class="st">&quot;Deviant&quot;</span>: grand_deviant},</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    picks<span class="op">=</span>[<span class="st">&quot;CPz&quot;</span>, <span class="st">&quot;Pz&quot;</span>, <span class="st">&quot;P1&quot;</span>, <span class="st">&quot;P2&quot;</span>], combine<span class="op">=</span><span class="st">&quot;mean&quot;</span>, ci<span class="op">=</span><span class="va">False</span>,</span>

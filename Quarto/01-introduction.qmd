@@ -23,15 +23,18 @@ import mne
 ::: {.callout-warning}
 ### JupyterLite plotting setup
 
-For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
-:::
-
-In JupyterLite, run this setup cell once:
+In JupyterLite, run both cells below. The first quiets routine MNE messages and chooses MNE's Matplotlib trace viewer. The second makes its figures interactive. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup.
 
 ```{python}
 mne.set_log_level("WARNING")  # Tutorial only: show warnings, not every routine message.
 mne.viz.set_browser_backend("matplotlib")  # Tutorial only: choose the EEG trace viewer.
 ```
+
+```{python}
+#| eval: false
+%matplotlib widget
+```
+:::
 Now open the recording with `read_raw_fif()`. This creates an MNE **`Raw` object** — MNE's container for a continuous recording, holding the EEG signal, channel information and timing markers:
 
 ```{python}
@@ -128,14 +131,7 @@ Today the labels tell us when things happened. In Notebook 2, we'll use them to 
 
 ## Explore the whole recording
 
-You've seen four traces. Now explore the whole recording interactively. First, this cell switches plotting to the widget backend:
-
-```{python}
-#| eval: false
-%matplotlib widget
-```
-
-Now open the trace browser with all channels:
+You've seen four traces. Now open the interactive trace browser with all channels:
 
 ```{python}
 raw.plot();  # Open every channel; scroll through time and down the channel list.
