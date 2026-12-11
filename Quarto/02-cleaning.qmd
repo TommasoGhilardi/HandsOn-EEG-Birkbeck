@@ -22,61 +22,92 @@ import ipympl
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
+```
 
+::: {.callout-warning}
+### JupyterLite plotting setup
+
+For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
+:::
+
+```{python}
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
+```
 
-# Same file as Notebook 1.
+Now open the same file as Notebook 1.
+
+```{python}
 data_path = Path("Data/001_raw.fif")
 raw = mne.io.read_raw_fif(data_path)
 working = raw.copy().load_data()
 ```
 
-## The room: electrical noise and filtering
+## What makes the signal wiggle?
 
-Look at a short stretch of raw `CP4`. See how quickly the line goes up and down? That's what we mean by **high frequency**. Fast wiggles alone don't tell us where they came from, though. Let's check.
+In the notebook, run this cell to turn on interactive plotting. That lets you scroll and zoom instead of just looking at a still picture.
 
 ```{python}
-raw.plot(start=26, duration=0.5, picks=["CP4"], scalings={"eeg": 100e-6});
+#| eval: false
+%matplotlib widget
 ```
 
-And of course — we plot it. Always plot it. This time, the **power spectrum** shows how much signal we have at each frequency. Look for a narrow peak at **50 Hz**. Electrical equipment can pick up mains interference at that frequency in the UK (typically **60 Hz** in North America). We've added a little 50 Hz hum to this teaching recording so you can see what that looks like.
+Look at ten seconds of raw `CP4`. See the fast, regular wiggles riding on top of the slower ones? Our EEG trace is a mix of fluctuations at different speeds. Some are part of the signal we're interested in; others come from the recording setup.
 
 ```{python}
-hum_view = raw.copy().pick("CP4").crop(tmax=10).load_data()
-hum_spectrum = hum_view.compute_psd(fmin=35, fmax=65).plot();
+raw.plot(start=26, duration=10, picks=["CP4"], scalings={"eeg": 100e-6});
 ```
 
-What does 50 Hz look like on its own? It goes through **50 cycles every second**. At the other end, **0.01 Hz** takes **100 seconds** to go through just one cycle. In the same ten seconds, the slow wave barely gets started. Slow changes like a drifting baseline can also show up in EEG, for example as an electrode contact changes over time.
+We added a little simulated **mains hum** to the teaching recording. Electrical equipment can pick up a steady wiggle at **50 Hz** in the UK (typically **60 Hz** in North America). So what does 50 Hz look like on its own? Fifty trips up and down in a second. Busy little thing.
 
 ```{python}
-seconds = np.linspace(0, 10, 5001)
-fast = np.sin(2 * np.pi * 50 * seconds)
-slow = np.sin(2 * np.pi * 0.01 * seconds)
-
-fig, (fast_ax, slow_ax) = plt.subplots(2, 1, figsize=(8, 4), sharex=True, layout="constrained")
-fast_ax.plot(seconds, fast, linewidth=0.6)
-fast_ax.set(title="50 Hz: 500 cycles in 10 seconds", ylim=(-1.1, 1.1))
-zoom = fast_ax.inset_axes([0.62, 0.15, 0.34, 0.7])
-zoom.plot(seconds, fast)
-zoom.set(xlim=(0, 0.1), xticks=[0, 0.1], yticks=[], title="First 0.1 s")
-slow_ax.plot(seconds, slow)
-slow_ax.set(title="0.01 Hz: one cycle takes 100 seconds", xlabel="Time (s)", xlim=(0, 10), ylim=(-1.1, 1.1))
-fig.supylabel("Illustrative amplitude");
+seconds = np.linspace(0, 1, 1001)
+fig, ax = plt.subplots(figsize=(8, 2.3), layout="constrained")
+ax.plot(seconds, np.sin(2 * np.pi * 50 * seconds))
+ax.set(title="50 Hz", xlabel="Time (s)", ylabel="Illustrative amplitude", ylim=(-3, 3));
 ```
 
-A **notch filter** reduces a narrow band around 50 Hz. Try it on a copy and look at the spectrum again: what happens to the spike?
+At the other end, the signal can drift very slowly. For example, the electrical properties of the skin or the contact between skin and electrode can change over time. Here's an exaggeratedly tidy illustration of a **0.01 Hz** fluctuation.
 
 ```{python}
-notched = hum_view.copy().notch_filter(50)
-notched_spectrum = notched.compute_psd(fmin=35, fmax=65).plot(show=False)
+seconds = np.linspace(0, 300, 1001)
+fig, ax = plt.subplots(figsize=(8, 2.3), layout="constrained")
+ax.plot(seconds, np.sin(2 * np.pi * 0.01 * seconds))
+ax.set(title="0.01 Hz", xlabel="Time (s)", ylabel="Illustrative amplitude", ylim=(-3, 3));
+```
+
+::: {.callout-note}
+### Check the time axis
+
+The waves have the same height. The 50 Hz wave goes through 50 cycles in one second. The 0.01 Hz wave takes 300 seconds to go through just three.
+:::
+
+### What frequencies are in the actual EEG?
+
+And of course — we plot it. Always plot it. A **power spectrum** shows how much power the signal has at different frequencies. Notice the power at the low-frequency end and the narrow spike at 50 Hz. That's our mains hum.
+
+```{python}
+hum_spectrum = raw.compute_psd(picks="CP4", fmin=0, fmax=65, n_fft=2048).plot();
+```
+
+A **notch filter** reduces a narrow band around 50 Hz. Apply it to the working recording and look at the same frequencies, on the same scale. Where did the spike go?
+
+```{python}
+working.notch_filter(50, picks="eeg")
+notched_spectrum = working.compute_psd(picks="CP4", fmin=0, fmax=65, n_fft=2048).plot(show=False)
 notched_spectrum.axes[0].set_ylim(hum_spectrum.axes[0].get_ylim())
 plt.show()
 ```
 
 ### Band-pass filter
 
-For this ERP, we'll use a **1–40 Hz band-pass** on our working copy of the original recording. The high-pass reduces slow fluctuations below 1 Hz; the low-pass reduces fast fluctuations above 40 Hz, including the 50 Hz hum. We don't need to apply the notch as well. We leave the eye channels alone for checking blinks later.
+With the hum taken care of, use a **1–55 Hz band-pass**. The high-pass reduces slow drift below 1 Hz; the low-pass attenuates activity above 55 Hz. The notch did a different job: it targeted 50 Hz inside that range.
+
+::: {.callout-note}
+### Do you always need the notch?
+
+If you only need frequencies below 40 Hz, a 40 Hz low-pass may already reduce the 50 Hz hum enough. Look at the spectrum to check.
+:::
 
 ::: {.callout-warning}
 ### These cutoffs are for this exercise
@@ -85,7 +116,7 @@ A filter can change the signal you want to keep, too. If your question is about 
 :::
 
 ```{python}
-working.filter(l_freq=1, h_freq=40, picks="eeg");
+working.filter(l_freq=1, h_freq=55, picks="eeg");
 ```
 
 Try the same window before and after filtering. Filters aren't a hard wall,
@@ -122,7 +153,7 @@ raw.plot(start=20, duration=10, picks=["Fp1", "C3", "P4"], scalings={"eeg": 250e
 
 Now let's see whether MNE picks the same two.
 
-![John Travolta looking around.](_resources/travolta-looking-around.gif)
+<img src="_resources/travolta-looking-around.gif" alt="John Travolta looking around.">
 
 ### Flat channels
 
@@ -320,7 +351,7 @@ we turn the tone markers into trials.
 Clenching or chewing can add a brief burst of fast, rough-looking muscle
 activity, often near the sides of the head. We added a short example at
 100 s. Compare it with the big jump and slow return we just looked for.
-The 40 Hz low-pass can make fast bursts less obvious, so look at the raw traces.
+The 55 Hz low-pass can make fast bursts less obvious, so look at the raw traces.
 
 ```{python}
 raw.plot(start=99, duration=3, picks=["T7", "T8", "Cz"], scalings={"eeg": 150e-6});
@@ -424,7 +455,7 @@ open the file you just saved.
 ```{python}
 clean_path = data_path.parent / "clean" / "001_clean_raw.fif"
 working.info["description"] = (
-    "Auditory oddball; EEG filtered 1–40 Hz and average-referenced "
+    "Auditory oddball; EEG notched at 50 Hz, filtered 1–55 Hz and average-referenced "
     f"before interpolation of {', '.join(repaired_channels)}; "
     "BAD_blink, BAD_motion and BAD_muscle annotated."
 )

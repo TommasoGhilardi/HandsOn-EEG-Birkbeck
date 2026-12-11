@@ -18,7 +18,22 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import mne
+```
 
+::: {.callout-warning}
+### JupyterLite plotting setup
+
+For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
+:::
+
+```{python}
+mne.set_log_level("WARNING")
+mne.viz.set_browser_backend("matplotlib")
+```
+
+Find the ten participant files:
+
+```{python}
 files = sorted(Path("Data/clean").glob("*-ave.fif"))
 ```
 

@@ -74,7 +74,7 @@ def add_teaching_artifacts(raw):
 
 
 def prepare_evokeds(raw, subject, output):
-    raw.filter(1, 40)
+    raw.notch_filter(50).filter(1, 55)
     _, flat = mne.preprocessing.annotate_amplitude(
         raw, flat={"eeg": 0.1e-6}, min_duration=1, bad_percent=50, picks="eeg",
     )

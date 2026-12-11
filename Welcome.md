@@ -4,6 +4,8 @@
 
 This tutorial was developed for a practical EEG class at Birkbeck, University of London. You can follow it with a tutor or at your own pace. We'll use **MNE-Python**, a Python package for analysing EEG, to follow one participant's recording from the raw traces to their average response to a sound.
 
+<img src="_resources/eeg-plus-fun.svg" alt="Three EEG traces plus MNE-Python plus JupyterLite equals fun.">
+
 ## Choose how to follow along
 
 - **Run in your browser.** For class, use **JupyterLite**. The notebooks, data and Python packages are ready; there's nothing to install.

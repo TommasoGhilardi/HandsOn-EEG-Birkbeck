@@ -6,7 +6,7 @@ jupyter: python3
 
 We recorded EEG while a participant listened to the same tone over and over. Every so often a higher-pitched tone interrupted the pattern: that interruption is the **oddball**. The frequent 500 Hz tones were the **standards**; the rarer 1,000 Hz tones were the **deviants**, and the participant was asked to press a button for those. The experiment also included white-noise distractors; we'll focus on the two tones.
 
-![Example tone sequence. Circles are standards; diamonds at positions six and eleven are deviants. The horizontal axis counts tones, not seconds.](_resources/tone-sequence.png)
+<img src="_resources/tone-sequence.png" alt="Example tone sequence. Circles are standards; diamonds at positions six and eleven are deviants. The horizontal axis counts tones, not seconds.">
 
 This image shows the *order* of the tones, not the time between them. In this lesson we'll find the deviant moments in the real EEG recording and ask: **can we see the brain respond?** We'll use **MNE-Python**, the Python package for working with EEG.
 
@@ -20,10 +20,11 @@ We know what the participant heard. But where is the recording, and how do we ge
 import mne
 ```
 
-::: callout-note
-### JupyterLite-only setup — skip the next cell in Quarto/Positron
+::: {.callout-warning}
+### JupyterLite plotting setup
 
-The two settings below are for this tutorial in the browser. JupyterLite has limits on how some interactive plots behave, so we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` directly on your computer, please don't run this setup cell; MNE doesn't need these tutorial settings there.
+For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
+:::
 
 In JupyterLite, run this setup cell once:
 
@@ -31,8 +32,6 @@ In JupyterLite, run this setup cell once:
 mne.set_log_level("WARNING")  # Tutorial only: show warnings, not every routine message.
 mne.viz.set_browser_backend("matplotlib")  # Tutorial only: choose the EEG trace viewer.
 ```
-:::
-
 Now open the recording with `read_raw_fif()`. This creates an MNE **`Raw` object** — MNE's container for a continuous recording, holding the EEG signal, channel information and timing markers:
 
 ```{python}
@@ -86,7 +85,7 @@ print("First five sample times (s):", raw.times[:5])
 
 We know a lot about the recording, but we haven't actually seen the signal yet. Where is it?
 
-![](_resources/travolta-looking-around.gif)
+<img src="_resources/travolta-looking-around.gif" alt="John Travolta looking around.">
 
 Now for the part everyone actually wants to do: **looking at the data**. `start=10` jumps 10 seconds into the recording, `duration=17` shows the next 17 seconds, and `picks` chooses four scalp EEG channels.
 
@@ -186,7 +185,7 @@ The BioSemi acquisition used **CMS/DRL**, its common-mode sensing and feedback e
 ```{python}
 import matplotlib.pyplot as plt
 
-reference_demo = raw.copy().pick("eeg").load_data().filter(1, 40).crop(20, 22)
+reference_demo = raw.copy().pick("eeg").load_data().notch_filter(50).filter(1, 55).crop(20, 22)
 reference_demo.info["bads"] = ["Fp1", "P4"]
 
 
@@ -248,7 +247,7 @@ scalp_points = [(-0.5, 0.55, ""), (0, 0.75, ""), (0.5, 0.55, ""),
 plot_reference(averaged, "Reference: mean of good EEG channels", (0, -1.15), scalp_points)
 ```
 
-![](_resources/three-spider-men.jpg){width="377"}
+<p align="center"><img src="_resources/three-spider-men.jpg" width="280" alt="Three Spider-Men pointing at one another."></p>
 
 Same recording. Three references. Naturally, each one thinks it has the right perspective.
 

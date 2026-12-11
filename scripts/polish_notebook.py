@@ -27,6 +27,7 @@ def polish_cell(cell, first_cell):
                 heading += f"\n\n*{fields['subtitle']}*"
             source = f"{heading}\n\n{source[front_matter.end():]}"
         source = source.replace("](_resources/", "](../_resources/")
+        source = source.replace('src="_resources/', 'src="../_resources/')
     elif cell["cell_type"] == "code":
         source = re.sub(r"\A(?:#\|[^\n]*\n)+\n?", "", source)
         source = re.sub(r'(?<=")Data(?=[/"])', "../Data", source)

@@ -23,11 +23,22 @@ import ipympl
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
+```
 
+::: {.callout-warning}
+### JupyterLite plotting setup
+
+For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
+:::
+
+```{python}
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
+```
 
-# The cleaned checkpoint written by the save cell in Notebook 2.
+Now open the cleaned recording from Notebook 2.
+
+```{python}
 clean_path = Path("Data/clean/001_clean_raw.fif")
 raw = mne.io.read_raw_fif(clean_path, preload=True)
 raw
