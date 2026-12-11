@@ -5,6 +5,7 @@ project:
     - 01-introduction.qmd
     - 02-cleaning.qmd
     - 03-erp.qmd
+    - 04-grand-average.qmd
 
 execute:
   warning: false

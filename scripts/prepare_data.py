@@ -32,6 +32,14 @@ def match_teaching_channels(eeg):
     # over any otherwise closer match, without using an electrode twice.
     required = [eeg.ch_names.index(channel) for channel in sorted(DEMO_CHANNELS)]
     cost[:, required] -= 3
+
+    # Keep the source electrode already used for O1 in the teaching recording.
+    o1_target = template.ch_names.index("O1")
+    o1_source = eeg.ch_names.index("EEG092")
+    cost[o1_target, :] = np.inf
+    cost[:, o1_source] = np.inf
+    cost[o1_target, o1_source] = 0
+
     target_indices, recorded_indices = linear_sum_assignment(cost)
     return {
         eeg.ch_names[recorded]: template.ch_names[target]
@@ -59,6 +67,14 @@ def add_practice_faults(eeg):
     eeg.apply_function(lambda signal: np.zeros_like(signal), picks=["EEG020"])
     noise = np.random.default_rng(42).normal(0, 250e-6, size=eeg.n_times)
     eeg.apply_function(lambda signal: signal + noise, picks=["EEG047"])
+
+
+def add_practice_mains_hum(eeg, flat_channel="FC5"):
+    # Simulate mains interference without bringing the flat channel back to life.
+    hum = np.sin(2 * np.pi * 50 * eeg.times)
+    live_channels = [name for name in eeg.copy().pick("eeg").ch_names if name != flat_channel]
+    for name, amplitude in zip(live_channels, np.linspace(12e-6, 22e-6, len(live_channels))):
+        eeg.apply_function(lambda signal, amplitude=amplitude: signal + amplitude * hum, picks=[name])
 
 
 def read_fieldtrip_montage(path, channels):
@@ -114,15 +130,18 @@ def prepare_fieldtrip():
     add_practice_motion(eeg)
     add_practice_faults(eeg)
     eeg.rename_channels(display_labels)
+    add_practice_mains_hum(eeg)
+    eeg.set_montage("biosemi64")
     aux.crop(tmax=480, include_tmax=False).pick("eog").load_data()
     aux.rename_channels({"EOG001": "HEOG", "EOG002": "VEOG"})
     eeg.add_channels([aux], force_update_info=True)
+    eeg.annotations.rename({"STI101/1": "standard", "STI101/2": "deviant"})
     eeg.info["description"] = (
         "Auditory oddball; first 480 s; original acquisition reference; "
-        "four unlabelled simulated motion artifacts for teaching\n"
-        "64 EEG channels with 10-10 names and measured electrode positions"
+        "four unlabelled simulated motion artifacts and 50 Hz mains hum for teaching\n"
+        "64 EEG channels with BioSemi 64 10-10 names and template positions"
     )
-    return eeg, ROOT / "Data" / "local" / "auditory_oddball_64_raw.fif"
+    return eeg, ROOT / "Data" / "oddball_raw.fif"
 
 
 def save_verified(raw, destination):
@@ -150,7 +169,8 @@ def save_verified(raw, destination):
         ):
             raise ValueError("The saved FIF did not preserve the recording metadata.")
         staging_file.replace(destination)
-    print(f"Saved {destination.relative_to(ROOT)} ({destination.stat().st_size / 2**20:.1f} MiB)")
+    display_path = destination.relative_to(ROOT) if destination.is_relative_to(ROOT) else destination
+    print(f"Saved {display_path} ({destination.stat().st_size / 2**20:.1f} MiB)")
     print(f"Channels: {dict(Counter(raw.get_channel_types()))}")
     print(f"Markers: {dict(Counter(raw.annotations.description))}")
 

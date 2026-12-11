@@ -4,280 +4,254 @@ subtitle: "Birkbeck · The auditory oddball task and your first look at EEG"
 jupyter: python3
 ---
 
-Welcome! We'll use **MNE-Python** (or just **MNE**), an open-source Python
-package for working with EEG, MEG and other electrophysiology data. First
-we'll look at the recording. Then we'll clean it in Notebook 2 and turn it
-into an event-related potential (ERP) in Notebook 3.
+We recorded EEG while a participant listened to the same tone over and over. Every so often a higher-pitched tone interrupted the pattern: that interruption is the **oddball**. The frequent 500 Hz tones were the **standards**; the rarer 1,000 Hz tones were the **deviants**, and the participant was asked to press a button for those. The experiment also included white-noise distractors; we'll focus on the two tones.
 
-::: {.callout-note}
-### A note on what this is — and isn't
+![Example tone sequence. Circles are standards; diamonds at positions six and eleven are deviants. The horizontal axis counts tones, not seconds.](_resources/tone-sequence.png)
 
-The pipeline we show here isn't a list of best practices. It's a guided
-tour of what's possible. EEG preprocessing involves a lot of choices:
-which filter to use, which channels to trust, and when to exclude a bit of
-data. The goal is to get comfortable with the tools and the logic, so you
-can make your own decisions rather than follow a recipe blindly.
-:::
+This image shows the *order* of the tones, not the time between them. In this lesson we'll find the deviant moments in the real EEG recording and ask: **can we see the brain respond?** We'll use **MNE-Python**, the Python package for working with EEG.
 
-
-```{python}
-import ipympl
-import matplotlib.pyplot as plt
-import mne
-
-mne.set_log_level("WARNING")
-mne.viz.set_browser_backend("matplotlib")
-```
-
-## What was the participant doing?
-
-Imagine hearing the same tone over and over: *beep, beep, beep…* Then one
-comes along that's a little higher in pitch. That's the **oddball**. In
-this experiment, the frequent tone is the **standard**
-(1,000 Hz) and the rarer one is the **deviant** (1,200 Hz). A deviant came
-after a run of three to seven standards.
-
-```{python}
-# A short, invented sequence. The real timing comes from the annotations.
-sequence = ["standard"] * 5 + ["deviant"] + ["standard"] * 4 + ["deviant"] + ["standard"] * 2
-colours = {"standard": "0.55", "deviant": "#B45D27"}
-
-fig, ax = plt.subplots(figsize=(9, 1.9), layout="constrained")
-for position, tone in enumerate(sequence):
-    height = 1.0 if tone == "deviant" else 0.62
-    ax.vlines(position, -height, height, color=colours[tone], lw=7 if tone == "deviant" else 4)
-
-# Invisible handles give the legend without covering the bars.
-ax.plot([], [], color=colours["standard"], lw=4, label="Standard · 1,000 Hz")
-ax.plot([], [], color=colours["deviant"], lw=7, label="Deviant · 1,200 Hz")
-ax.set(xlim=(-0.6, len(sequence) - 0.4), ylim=(-1.35, 1.35), xticks=[], yticks=[])
-ax.spines[:].set_visible(False)
-ax.legend(frameon=False, ncol=2, loc="lower center", bbox_to_anchor=(0.5, 1.0))
-plt.show()
-```
-
-The participant pressed a button when they heard the deviant, and was given
-a chance to blink after responding. Both tones can produce a brain response. The question we'll come back to is:
-**does the response to the deviant look different from the response to the
-standard?**
+**If you're using JupyterLite:** run the cells in order with **Shift + Enter**. The kernel remembers variables from earlier cells. If you restart it, run the cells again from the top. The site loads the Python packages for you.
 
 ## Load the data
 
-In JupyterLite, run cells in order with **Shift + Enter**. The kernel remembers
-variables from earlier cells. If you restart the kernel, run the cells again
-from the top. The site loads the Python packages for you. If the recording
-or plot won't open, try `00-lite-check.ipynb`.
+We know what the participant heard. But where is the recording, and how do we get Python to read it? We'll use **MNE**. First, import it:
 
 ```{python}
-# The kernel starts in the notebooks/ folder, so the data sits one level up.
-raw = mne.io.read_raw_fif("../Data/local/auditory_oddball_64_raw.fif")
+import mne
 ```
 
-EEG data comes in many formats (EDF, BrainVision, EEGLAB, …). MNE supports
-most of them with a consistent `read_raw_*` interface. Here we're using
-**FIF**, MNE's native format. This file holds the first eight minutes of
-the recording, sampled at 250 Hz, with the EEG still in its acquisition
-reference.
+::: callout-note
+### JupyterLite-only setup — skip the next cell in Quarto/Positron
 
-Now run `raw` on its own — MNE prints a compact summary of your recording:
-number of channels, sampling rate, duration, and more. It's a quick sanity
-check you'll use constantly.
+The two settings below are for this tutorial in the browser. JupyterLite has limits on how some interactive plots behave, so we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` directly on your computer, please don't run this setup cell; MNE doesn't need these tutorial settings there.
+
+In JupyterLite, run this setup cell once:
+
+```{python}
+mne.set_log_level("WARNING")  # Tutorial only: show warnings, not every routine message.
+mne.viz.set_browser_backend("matplotlib")  # Tutorial only: choose the EEG trace viewer.
+```
+:::
+
+Now open the recording with `read_raw_fif()`. This creates an MNE **`Raw` object** — MNE's container for a continuous recording, holding the EEG signal, channel information and timing markers:
+
+```{python}
+raw = mne.io.read_raw_fif("Data/001_raw.fif")
+```
+
+## What did MNE give us?
+
+Now run `raw` on its own. MNE prints a compact summary of your recording: how long it is, how many channels it has and how often it was sampled. It's a quick sanity check you'll use constantly.
 
 ```{python}
 raw
 ```
 
-`read_raw_fif()` gives us a **`Raw` object**: a continuous recording with
-signal samples, channel information and annotations. Look for **data not
-loaded** in the summary. MNE can fetch just the signal samples you ask for.
-We'll use `load_data()` when we're ready to work on the whole recording.
+There's a lot in there, but the useful headline is: eight minutes, 64 scalp channels, sampled at 256 Hz. `read_raw_fif()` opens a **FIF**, MNE's native file format. MNE has fetched the metadata and can read just the samples we ask for; we'll use `load_data()` later when we want the whole recording in memory.
 
-## What's in the data?
+Notice the two meanings of “Hz” so far. **256 Hz** is how often the EEG was sampled in this file. **500 Hz** describes the pitch of the standard beep. Same unit, different things being measured!
 
-### Info
-
-`raw.info` is MNE's catch-all metadata object. There's a lot in there.
-For now, two fields you'll use most are the sampling rate and the bad
-channel list. An empty bad channel list just means nothing has been
-flagged yet.
+`raw.info` is MNE's catch-all metadata object. Two fields you'll use constantly are the sampling rate and the bad-channel list:
 
 ```{python}
-print("Sampling rate:", raw.info["sfreq"], "Hz")
-print("Channels marked bad:", raw.info["bads"])
+print(raw.info["sfreq"])
+print(raw.info["bads"])
 ```
 
-### Channel types
+An empty bad-channel list just means nothing has been flagged yet. It doesn't prove every channel is behaving — we'll check that properly in Notebook 2.
 
-`raw.ch_names` is an attribute (no parentheses). `raw.get_channel_types()`
-is a method (with parentheses). You'll forget the parentheses at some
-point — everyone does.
+### What kinds of channels are there?
 
-Let's see what kind of signal each channel records:
+MNE keeps track of what each channel measures. `raw.get_channel_types()` gives one label per channel. Let's count the EEG channels:
 
 ```{python}
-raw.get_channel_types()
+print("EEG channels:", raw.get_channel_types().count("eeg"))
 ```
 
-**64 EEG channels** cover the scalp evenly. The **two EOG channels** are not
-on the scalp: `HEOG` sits beside the eye and picks up sideways movements,
-`VEOG` below it and picks up blinks. They stay out of the scalp map and out
-of the average, but they are the best record we have of what the eyes did.
-In Notebook 2 we'll filter the EEG and use the EOG to find blinks.
+All 64 channels here are scalp EEG. The frontal channels are close enough to the eyes to pick up blinks, which we'll look for in Notebook 2.
 
-### Where's the actual signal?
+::: callout-note
+### Want just the voltage values?
 
-We've opened the file and poked around in `raw.info`. So where are all
-those voltage numbers hiding?
-
-Ask MNE for them with `raw.get_data()`. Each row is a channel; each
-column is one sample across all the channels. The array tells us **what**
-the voltage was, and `raw.times` tells us **when**. At 250 Hz we get one
-sample every 4 ms. If we ask for one second, how many rows and columns
-will we get?
+Use `raw.get_data()` to get the numbers as an array. Each row is a channel; each column is one sample. The array tells us **what** the voltage was at each sample; `raw.times` tells us **when**.
 
 ```{python}
-first_second = raw.get_data(stop=int(raw.info["sfreq"]))
+first_second = raw.get_data(picks=["C3"], stop=int(raw.info["sfreq"]))
 print("Array shape:", first_second.shape)
 print("First five sample times (s):", raw.times[:5])
 ```
+:::
 
-### Annotations: from tones to triggers
+## What did we record?
 
-The trigger markers are stored in `raw.annotations`. Annotations can
-also flag periods of bad data. Same mechanism, two very different jobs —
-keep that in mind.
+We know a lot about the recording, but we haven't actually seen the signal yet. Where is it?
 
-```{python}
-raw.annotations
-```
+![](_resources/travolta-looking-around.gif)
 
-How does MNE know what was *happening* at any given moment? The experiment
-left us markers called **triggers**. Let's plot the tones in a short stretch
-of the recording — real timing this time, not a sketch.
+Now for the part everyone actually wants to do: **looking at the data**. `start=10` jumps 10 seconds into the recording, `duration=17` shows the next 17 seconds, and `picks` chooses four scalp EEG channels.
 
 ```{python}
-# Keep only the tone markers in this window.
-onsets = raw.annotations.onset - raw.first_time
-codes = raw.annotations.description
-in_window = (onsets >= 10) & (onsets <= 27)
-standards = onsets[in_window & (codes == "STI101/1")]
-deviants = onsets[in_window & (codes == "STI101/2")]
-
-fig, ax = plt.subplots(figsize=(9, 2.1), layout="constrained")
-ax.vlines(standards, 0.35, 1, color="0.55", lw=3, label="Standard")
-ax.vlines(deviants, 0.2, 1.15, color="#B45D27", lw=5, label="Deviant")
-ax.annotate(f"{deviants[0]:.3f} s", (deviants[0], 1.15), xytext=(7, 2),
-            textcoords="offset points", color="#914619")
-ax.set(xlim=(10, 27), ylim=(0, 1.6), xlabel="Recording time (s)", yticks=[])
-ax.spines[["top", "right", "left"]].set_visible(False)
-ax.legend(frameon=False, ncol=2, loc="upper right")
-plt.show()
+raw.plot(start=10, duration=17, picks=["C3", "CP4", "Fp1", "Fp2"]);
 ```
 
-The `STI101/1` and `STI101/2` markers tell us when the standard and deviant
-tones started. The file holds other markers too, but these two are the ones
-that mark the sounds. **Quick question:** if we want the brain's response to
-the sound, what should count as time zero?
+Read left to right: that's time passing. Each scalp trace shows a tiny voltage difference. The traces are stacked so we can read them; being drawn higher doesn't mean an electrode measured a higher voltage. **Look between the markers. Does the EEG sit still while it waits for the next beep?**
 
-## Where are the electrodes?
+## Where did we record it?
 
-MNE calls the map of electrode positions a **montage**. The measured
-positions are already in our recording. Let's draw them.
+We've seen `C3`, `CP4` and `Fp2` as squiggles. Where were they on the head? MNE uses a **montage**: a map that links each channel name to a position on the head. Let's look at the map already in this recording.
 
 ```{python}
 raw.plot_sensors(show_names=True);
 ```
 
-There's your scalp: `Fp2` at the front, `C3` on the left, `CP4` on the
-right, `O1` at the back. Those are the names we'll use in the code, and
-the ones you'll see in the trace browser.
+Find `Fp1` and `Fp2` at the front, `C3` on the left and `CP4` on the right. The map uses the standard BioSemi 64 positions for the recorded 10–10 electrode names.
 
-## Let's look at the data
+## When did things happen?
 
-### Raw signal
+We have eight minutes of continuous EEG. To compare what happened after the **standard** and **deviant** tones, we need to know when each tone began. Otherwise, where would we start looking? The teaching file keeps those two tone labels.
 
-We've explored the structure and learned the electrode names. Now for the
-part everyone actually wants to do: **looking at the data**.
+MNE uses **annotations** to attach labels to a recording. Each annotation has a start time, a duration and a description. It can mark a single moment, like the start of a tone, or a stretch of time, like a period of movement or a section you want to revisit. Adding a label doesn't change the signal.
+
+MNE stores those labels in `raw.annotations`. Let's see what's there:
+
+```{python}
+raw.annotations
+```
+
+The `standard` label marks the start of a standard tone; `deviant` marks the start of a deviant. To see when all the labels start, we'll use MNE to turn their start times into markers for a timeline.
+
+```{python}
+events, labels = mne.events_from_annotations(raw, regexp=None)
+mne.viz.plot_events(events, sfreq=raw.info["sfreq"], first_samp=raw.first_samp, event_id=labels);
+```
+
+Today the labels tell us when things happened. In Notebook 2, we'll use them to mark stretches of bad data. Same mechanism, two very different jobs. In Notebook 3, we'll use the tone annotations to cut short pieces of EEG around each sound.
+
+## Explore the whole recording
+
+You've seen four traces. Now explore the whole recording interactively. First, this cell switches plotting to the widget backend:
 
 ```{python}
 #| eval: false
 %matplotlib widget
 ```
 
+Now open the trace browser with all channels:
+
 ```{python}
-raw.plot();
+raw.plot();  # Open every channel; scroll through time and down the channel list.
 ```
 
-Two things you'll notice straight away:
+Use **← / →** to move through time and **↑ / ↓** to see more channels. If a trace looks flat, use **+** to zoom in. If the traces overlap, use **−** to zoom out. The coloured vertical markers are the annotations we just looked at.
 
-1. **The signal looks chaotic until you adjust the scale.** EEG amplitudes
-   are tiny — we're talking microvolts. If the scale is off, you might see
-   flat lines or a wall of noise.
-2. **There are coloured markers on the plot.** Those are the annotations
-   we looked at earlier. Find the ones that mark the tone onsets.
-
-### Getting the scale right
-
-EEG signals are measured in microvolts (µV) — millionths of a volt. Use
-the **+** and **−** keys to change the scale. If a trace looks flat, zoom in.
-If the traces overlap so much that you can't tell them apart, zoom out.
-
-You can also set the scale when you open the plot. Try this instead of the
-first `raw.plot()` call:
+EEG signals are tiny, so the browser displays them in microvolts (µV). To open the browser at a known scale, try this version of `raw.plot()`:
 
 ```{python}
 #| eval: false
 raw.plot(scalings={"eeg": 100e-6});  # 100 µV
 ```
 
-The `100e-6` is 100 µV in scientific notation. MNE stores EEG in volts,
-so we give the scale in volts too. Use the same scale when you compare
-channels.
+`100e-6` volts is 100 µV. Use the same scale when comparing channels. **Try this:** find a trace that stands out. Move forward in time. Does that trace still look unusual, or was it just one brief moment?
 
-Go ahead and explore before moving on. Use **← / →** to move through time
-and **↑ / ↓** to see more channels. Scroll down to find `HEOG` and `VEOG`.
-
-When you're done exploring, close the browser yourself. Run this cell to
-switch back to ordinary inline plots.
+When you're done exploring, close the browser yourself. Run this cell to switch back to ordinary inline plots.
 
 ```{python}
 #| eval: false
 %matplotlib inline
 ```
 
-## Modifying data: copies vs in-place
+### What did you notice?
 
-Calling `crop()` changes the object you call it on. Try it on a **copy**:
-
-```{python}
-short_clip = raw.copy().crop(tmax=2)
-print("Clip ends at:", short_clip.times[-1], "s")
-print("Original ends at:", raw.times[-1], "s")
-```
-
-## A word on reference
-
-EEG measures a voltage **difference**. In this recording the acquisition
-reference was the **right mastoid**, behind the ear. There is no separate
-right-mastoid trace in the file. Next, we'll change the reference and check
-what that does to two channels.
-
-## Wrap-up: what did you notice?
-
-Looking back at those traces, a few things stand out. Maybe you spotted all
-of them, maybe none — either way, here's what we'll deal with later:
+Looking back at those traces, a few things stand out. Maybe you spotted all of them, maybe none — either way, here's what we'll deal with later:
 
 | What it looks like | How often | What kind of problem |
-|---|---|---|
+|------------------------|------------------------|------------------------|
 | A trace that never moves | The whole recording | a **bad channel** |
 | A trace that is far hairier than its neighbours | The whole recording | a **bad channel** |
 | A big slow swing that comes and goes | A fraction of a second, many times | a **bad moment** |
 | A jump across several traces that settles back | One short stretch | a **bad moment** |
 
-Two different problems need two different tools. A bad **channel** is
-flagged for the whole recording and can be repaired from its neighbours. A
-bad **moment** is marked as a time interval and can be rejected — or, if
-the pattern repeats, repaired. We'll reopen the same FIF in
-Notebook 2 to try those choices. There's no new file
-to save at this stage.
+Two different problems need two different tools. A bad **channel** is flagged for the whole recording and can be estimated from its neighbours. A bad **moment** is marked as a time interval and can be left out of the analysis. Let's see why telling the two apart matters when we choose an EEG reference.
 
+## What changes when we change the reference?
+
+EEG measures the **difference** in voltage between an electrode and a reference point. Let's compare the same two seconds of `C3` and `CP4` at the same scale, changing only the reference. The first cell also sets up the drawing we reuse for all three plots.
+
+We'll use a filtered copy for a clearer view. The demo already marks two unreliable channels; you'll see how we find them in Notebook 2. Calling `.copy()` first keeps the original `raw` untouched.
+
+### 1. Use the recorded reference
+
+The BioSemi acquisition used **CMS/DRL**, its common-mode sensing and feedback electrodes. The dot is a schematic symbol for the original recording setup, not an electrode location. This first plot keeps the recorded signals without subtracting a new EEG reference.
+
+```{python}
+import matplotlib.pyplot as plt
+
+reference_demo = raw.copy().pick("eeg").load_data().filter(1, 40).crop(20, 22)
+reference_demo.info["bads"] = ["Fp1", "P4"]
+
+
+def plot_reference(recording, title, reference_point, sources=()):
+    """Draw the reference schematic and the matching EEG traces."""
+    fig, (head, ax) = plt.subplots(
+        1, 2, figsize=(8, 2.7), width_ratios=[1, 3], layout="constrained",
+    )
+    head.add_patch(plt.Circle((0, 0), 1, fill=False, color="0.4"))
+    head.plot([-0.13, 0, 0.13], [0.99, 1.13, 0.99], color="0.4")
+    head.set(xlim=(-1.3, 1.3), ylim=(-1.35, 1.2), aspect="equal")
+    head.axis("off")
+
+    ref_x, ref_y = reference_point
+    green = "#16736C"
+    for x, y, label in sources:
+        head.plot([x, ref_x], [y, ref_y], color=green, alpha=0.3)
+        head.scatter(x, y, color=green, s=22)
+        if label:
+            head.annotate(label, (x, y), xytext=(0, -12), textcoords="offset points", ha="center")
+    head.scatter(ref_x, ref_y, facecolor=green if sources else "white", edgecolor=green, zorder=4)
+
+    channels = {"C3": (-0.37, 0.10), "CP4": (0.37, 0.10)}
+    traces = recording.get_data(picks=list(channels), units="uV")
+    for ((channel, (x, y)), trace) in zip(channels.items(), traces):
+        ax.plot(recording.times + 20, trace, label=channel)
+        colour = ax.lines[-1].get_color()
+        head.plot([x, ref_x], [y, ref_y], color=colour, ls="--", lw=1)
+        head.scatter(x, y, color=colour, zorder=5)
+        head.annotate(channel, (x, y), xytext=(4, 6), textcoords="offset points", color=colour)
+
+    ax.set(title=title, xlabel="Time in recording (s)", ylabel="Voltage (µV)",
+           xlim=(20, 22), ylim=(-45, 65))
+    ax.legend(frameon=False, loc="upper left")
+    plt.show()
+
+
+plot_reference(reference_demo, "Recorded BioSemi signals", (0, -1.15))
+```
+
+### 2. Use a pair, one on each side
+
+When both mastoids are recorded, their mean can serve as a reference. Here we'll demonstrate that idea with `P9` on the left and `P10` on the right, two recorded scalp electrodes near the mastoids. The green lines show the two channels that go into the mean we subtract.
+
+```{python}
+paired = reference_demo.copy().set_eeg_reference(["P9", "P10"])
+plot_reference(paired, "Reference: mean of P9 and P10", (0, -1.15),
+               [(-0.74, -0.52, "P9"), (0.74, -0.52, "P10")])
+```
+
+### 3. Use the average
+
+Instead of picking a pair, we can subtract the mean of all scalp EEG channels that aren't flagged as bad. The eye channels don't contribute. The green dots show how this reference draws on electrodes across the scalp.
+
+```{python}
+averaged = reference_demo.copy().set_eeg_reference("average")
+scalp_points = [(-0.5, 0.55, ""), (0, 0.75, ""), (0.5, 0.55, ""),
+                (-0.75, 0.1, ""), (0.75, 0.1, ""), (-0.4, -0.55, ""), (0.4, -0.55, "")]
+plot_reference(averaged, "Reference: mean of good EEG channels", (0, -1.15), scalp_points)
+```
+
+![](_resources/three-spider-men.jpg){width="377"}
+
+Same recording. Three references. Naturally, each one thinks it has the right perspective.
+
+### What if the average includes a noisy channel?
+
+Changing the reference changes how the traces look. If a noisy channel goes into the average we subtract, what happens to the other traces? Some of that noise ends up in them too. In Notebook 2, we'll decide which channels to trust before taking that average.

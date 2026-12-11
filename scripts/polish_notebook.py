@@ -1,8 +1,8 @@
 """Turn Quarto-only markup into Markdown that Jupyter can display.
 
 Quarto's callout fences stay as they are: the JupyterLab Quarto extension
-renders them in the browser build. Only the YAML front matter and the ``#|``
-cell options need changing.
+renders them in the browser build. Strip the YAML front matter and cell
+options, and make local resource paths relative to the Notebooks folder.
 """
 
 import argparse
@@ -26,8 +26,10 @@ def polish_cell(cell, first_cell):
             if fields.get("subtitle"):
                 heading += f"\n\n*{fields['subtitle']}*"
             source = f"{heading}\n\n{source[front_matter.end():]}"
+        source = source.replace("](_resources/", "](../_resources/")
     elif cell["cell_type"] == "code":
         source = re.sub(r"\A(?:#\|[^\n]*\n)+\n?", "", source)
+        source = re.sub(r'(?<=")Data(?=[/"])', "../Data", source)
     return source
 
 

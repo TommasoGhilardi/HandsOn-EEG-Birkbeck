@@ -1,19 +1,37 @@
-# Render the EEG reports with Pixi
+# Run the EEG practical in Positron
 
-To read the practical, open the HTML files in `Reports/` in your browser. No installation is needed.
+This folder is the whole local project. It has the Quarto lessons, the recording, the prepared participant averages, and the Pixi environment files. You don't need the browser notebooks or the rest of the repository.
 
-## Set up the environment
+```text
+Quarto/
+├── 01-introduction.qmd … 04-grand-average.qmd
+├── _quarto.yaml
+├── pixi.toml and pixi.lock
+├── _resources/           lesson images
+└── Data/
+    ├── 001_raw.fif       the recording you'll work on
+    └── clean/            001-ave.fif through 010-ave.fif
+```
 
-1. [Install Pixi](https://pixi.sh/latest/installation/) and open a new terminal.
-2. Download or clone this repository, or copy `Quarto/` and `Data/` into the same parent folder. The source files read the teaching recording at `../Data/local/auditory_oddball_64_raw.fif` from `Quarto/`.
-3. From the parent folder, run:
+## Set up once
+
+1. Install [Positron](https://positron.posit.co/) and [Pixi](https://pixi.sh/latest/installation/).
+2. Unzip the download. In Positron, choose **File → Open Folder** and select the `Quarto/` folder containing `pixi.toml`. Open **Terminal → New Terminal** and run:
 
    ```sh
-   cd Quarto
    pixi install --locked
-   pixi run --locked render
    ```
 
-Pixi installs Quarto, Python and the libraries from `pixi.lock`; you don't need a separate Quarto or Python installation. The lock covers Windows (x64), macOS (Intel and Apple Silicon), and Linux (x64 and ARM64).
+   Pixi installs the project's versions of Python, MNE and Quarto. If Positron was open while you installed Pixi and the terminal can't find it, restart Positron.
 
-The render rebuilds all three HTML files in `Reports/`. The cleaning lesson uses the worked movement intervals and writes the cleaned recording into `Data/local/` for the ERP lesson. Run `pixi run --locked render` again after editing a `.qmd`.
+3. In Positron, select the Python interpreter Pixi installed. From the project folder, it is `.pixi/envs/default/python.exe` on Windows or `.pixi/envs/default/bin/python` on macOS and Linux.
+
+## Work through the lessons
+
+Open `01-introduction.qmd` and use the **Run Cell** triangle above each Python block. Read a bit, run a bit, and look at the result before moving on. Run the blocks in order and keep the working directory at the project root, beside `Data/`. You can change an argument and rerun just that block—for example, try shortening the first trace plot from 17 seconds to 5.
+
+- In **lesson 2**, run the save block to write `Data/clean/001_clean_raw.fif`. Lesson 3 opens that continuous recording.
+- In **lesson 3**, run the save block to replace the supplied `Data/clean/001-ave.fif` with your own two averages for participant 001.
+- In **lesson 4**, read the ten `-ave.fif` files in `Data/clean/`. If you skipped the save block in lesson 3, you'll use the supplied pair for participant 001 instead.
+
+See [Data notes](Data-notes.md) for the recording source and how the prepared averages were made.

@@ -63,6 +63,8 @@ def name_site(dist: Path) -> None:
     data = config.setdefault("jupyter-config-data", {})
     data["appName"] = APP_NAME
     overrides = data.setdefault("settingsOverrides", {})
+    documents = overrides.setdefault("@jupyterlab/docmanager-extension:plugin", {})
+    documents.setdefault("defaultViewers", {})["markdown"] = "Markdown Preview"
     overrides["@jupyterlab/apputils-extension:themes"] = {"theme": DEFAULT_THEME}
     config_path.write_text(json.dumps(config, indent=1) + "\n", encoding="utf-8")
 

@@ -16,16 +16,76 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from zipfile import ZIP_DEFLATED, ZipFile
 
 
 ROOT = Path(__file__).resolve().parent.parent
-CHAPTERS = ("01-introduction", "02-cleaning", "03-erp")
-WELCOME_NOTEBOOK = "00-start-here.ipynb"
-RECORDING = Path("Data/local/auditory_oddball_64_raw.fif")
+CHAPTERS = ("01-introduction", "02-cleaning", "03-erp", "04-grand-average")
+WELCOME_PAGE = "Welcome.md"
+RECORDING = Path("Data/001_raw.fif")
+AVERAGES = tuple(Path(f"Data/clean/{number:03d}-ave.fif") for number in range(1, 11))
+PROJECT_ZIP = "eeg-practical.zip"
+NOTEBOOKS = tuple(Path(f"Notebooks/{chapter}.ipynb") for chapter in CHAPTERS)
+REPORTS = tuple(Path(f"Reports/{chapter}.html") for chapter in CHAPTERS)
+REPORT_TITLES = (
+    "Meet the recording", "Clean the recording", "Make your first ERP", "Make a grand average",
+)
+
+
+def package_practical(contents: Path) -> None:
+    """Bundle the local notebooks, data, reports and their setup instructions."""
+    project = Path("EEG-practical")
+    images = sorted(path.relative_to(contents) for path in (contents / "_resources").rglob("*") if path.is_file())
+    with ZipFile(contents / PROJECT_ZIP, "w", compression=ZIP_DEFLATED) as archive:
+        for relative in (WELCOME_PAGE, RECORDING, *AVERAGES, *REPORTS, *images):
+            archive.write(contents / relative, project / relative)
+        # Use the original Python 3 kernelspec, not the browser's Pyodide kernelspec.
+        for relative in (*NOTEBOOKS, "pixi.toml", "pixi.lock"):
+            archive.write(ROOT / relative, project / relative)
+        archive.write(ROOT / "Local-setup.md", project / "README.md")
+        archive.write(ROOT / "Quarto/Data-notes.md", project / "Data-notes.md")
+
+
+def write_landing_page(output: Path) -> None:
+    links = "\n".join(
+        f'<li><a href="./files/{path.as_posix()}">{title}</a></li>'
+        for path, title in zip(REPORTS, REPORT_TITLES)
+    )
+    (output / "index.html").write_text(
+        f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">{{}}</script>
+  <title>EEG hands-on · Birkbeck</title>
+  <style>
+    body {{ color-scheme: light dark; font: 1.1rem/1.6 system-ui, sans-serif; max-width: 42rem; margin: 3rem auto; padding: 0 1.25rem; }}
+    h1, h2 {{ line-height: 1.2; }}
+  </style>
+</head>
+<body>
+<main>
+  <h1>EEG hands-on · Birkbeck</h1>
+  <p>Follow a real EEG recording from the raw traces to an average response to a sound.</p>
+  <h2><a href="./lab/index.html?path={WELCOME_PAGE}">Run in your browser</a></h2>
+  <p>Use JupyterLite for class. The notebooks, data and Python packages are ready for you.</p>
+  <h2>Read the HTML reports</h2>
+  <p>See the worked code, plots and results. No installation needed.</p>
+  <ol>{links}</ol>
+  <h2><a href="./files/{PROJECT_ZIP}" download>Download the practical</a></h2>
+  <p>The ZIP includes the same notebooks, the reports, and a README for Pixi and Positron.
+     I won't be able to troubleshoot local installations during class, so please try this at home after the practical.</p>
+</main>
+</body>
+</html>
+""",
+        encoding="utf-8",
+    )
 
 
 def stage_contents(contents: Path) -> None:
-    """Copy the notebooks and the recording into a JupyterLite contents folder."""
+    """Stage the notebooks, data, reports and local download for JupyterLite."""
     notebooks = contents / "Notebooks"
     notebooks.mkdir(parents=True)
     for chapter in CHAPTERS:
@@ -39,8 +99,7 @@ def stage_contents(contents: Path) -> None:
             )
         shutil.copy2(source, notebooks / source.name)
 
-    shutil.copy2(ROOT / "Notebooks/00-lite-check.ipynb", notebooks)
-    shutil.copy2(ROOT / "Notebooks" / WELCOME_NOTEBOOK, notebooks)
+    shutil.copy2(ROOT / WELCOME_PAGE, contents)
     # The published notebooks should start the browser kernel.
     for notebook in notebooks.glob("*.ipynb"):
         document = json.loads(notebook.read_text(encoding="utf-8"))
@@ -51,10 +110,15 @@ def stage_contents(contents: Path) -> None:
         }
         notebook.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
 
-    data = contents / "Data"
-    (data / "local").mkdir(parents=True)
-    shutil.copy2(ROOT / "Data/README.md", data)
-    shutil.copy2(ROOT / RECORDING, data / "local")
+    shutil.copytree(ROOT / "_resources", contents / "_resources")
+    for relative in (RECORDING, *AVERAGES):
+        staged = contents / relative
+        staged.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / relative, staged)
+    (contents / "Reports").mkdir()
+    for relative in REPORTS:
+        shutil.copy2(ROOT / "Quarto" / relative, contents / relative)
+    package_practical(contents)
 
 
 def main() -> None:
@@ -88,14 +152,7 @@ def main() -> None:
         cwd=ROOT,
         check=True,
     )
-    welcome_url = f"./lab/index.html?path=Notebooks/{WELCOME_NOTEBOOK}"
-    (output / "index.html").write_text(
-        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        '<script id="jupyter-config-data" type="application/json" data-jupyter-lite-root=".">{}</script>\n'
-        f'<title>Birkbeck EEG</title>\n<meta http-equiv="refresh" content="0; url={welcome_url}">\n'
-        f'</head>\n<body><a href="{welcome_url}">Start the Birkbeck EEG practical</a></body>\n</html>\n',
-        encoding="utf-8",
-    )
+    write_landing_page(output)
 
 
 if __name__ == "__main__":

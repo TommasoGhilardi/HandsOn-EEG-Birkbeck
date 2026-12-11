@@ -1,0 +1,13 @@
+[workspace]
+name = "birkbeck-eeg"
+channels = ["conda-forge"]
+platforms = ["win-64", "osx-64", "osx-arm64", "linux-64", "linux-aarch64"]
+
+[dependencies]
+python = "3.12.*"
+ipykernel = "*"
+mne-base = "==1.13.2"
+numpy = "*"
+matplotlib-base = "*"
+scikit-learn = "*"
+ipympl = "==0.9.8"

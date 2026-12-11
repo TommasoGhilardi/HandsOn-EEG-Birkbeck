@@ -3,8 +3,11 @@
 *.fif
 
 # The teaching recording is tracked so JupyterLite can serve it. Everything
-# else in Data/local is rebuilt by the lesson or by scripts/prepare_data.py.
-!/Data/local/auditory_oddball_64_raw.fif
+# else in Data/ is rebuilt by the lesson or by scripts/prepare_data.py.
+!/Data/001_raw.fif
+!/Data/clean/*-ave.fif
+!/Quarto/Data/001_raw.fif
+!/Quarto/Data/clean/*-ave.fif
 
 /.quarto/
 /_site/

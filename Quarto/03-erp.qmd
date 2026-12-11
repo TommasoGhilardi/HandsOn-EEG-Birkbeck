@@ -22,12 +22,13 @@ from pathlib import Path
 import ipympl
 import matplotlib.pyplot as plt
 import mne
+import numpy as np
 
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
 
 # The cleaned checkpoint written by the save cell in Notebook 2.
-clean_path = Path("../Data/local/auditory_oddball_64_clean_raw.fif")
+clean_path = Path("Data/clean/001_clean_raw.fif")
 raw = mne.io.read_raw_fif(clean_path, preload=True)
 raw
 ```
@@ -40,24 +41,39 @@ First we need to turn our annotations into **events**. Why?
 
 <img src="https://media.tenor.com/HewFmNRxtT4AAAAM/why-persian-room-cat-guardian.gif" alt="A Persian cat looking puzzled." width="181" align="right">
 
-An annotation can span a whole interval. To cut trials we need an exact
-sample to call time zero. `events_from_annotations()` turns the two tone
-markers into rows in an event array: the first column is the sample
-number, and the last is our numeric code. We leave the button presses
-out of this tone-locked average.
+An annotation can span a whole interval. To cut a trial, MNE needs two
+things: **which sample did the beep start at, and which kind of beep was
+it?** Let's turn just the two tone annotations into events. We'll leave
+button presses out of this tone-locked average.
 
 ```{python}
-events, event_id = mne.events_from_annotations(raw, event_id={"STI101/1": 1, "STI101/2": 2})
-conditions = {"standard": event_id["STI101/1"], "deviant": event_id["STI101/2"]}
+events, event_id = mne.events_from_annotations(raw, event_id={"standard": 1, "deviant": 2})
+```
+
+Now look at the first five events:
+
+```{python}
 print(events[:5])
 ```
 
+A table of numbers. Very helpful, Python. What are we looking at? Each
+row is one beep. The **first column** tells us *when* it happened, as a
+sample number. The **last column** tells us *what* happened, using a code.
+The middle column is zero here; we don't need it for this practical.
+
+To make sense of that last column, look at the key:
+
+```{python}
+print(event_id)
+```
+
+`1` means `standard`, and `2` means `deviant`. `events` tells MNE where to
+cut; `event_id` lets us ask for trials by name later.
+
 ### Cutting the data
 
-**Predict:** why keep some time *before* the sound? Each **epoch** runs
-from −200 to +600 ms around a tone. We use the pre-tone voltage as a
-baseline: subtract its mean from that trial so the baseline averages to
-zero in each epoch.
+Each **epoch** runs from −200 to +600 ms around a tone. For now, we'll
+just cut the pieces and leave their voltages as they are (`baseline=None`).
 
 MNE skips any trial whose window overlaps one of the `BAD_` intervals
 we marked in Notebook 2. It also needs the full window around each tone.
@@ -65,33 +81,156 @@ Let's see how many epochs we get for each condition.
 
 ```{python}
 epochs = mne.Epochs(
-    raw, events, event_id=conditions, tmin=-0.2, tmax=0.6,
-    picks="eeg", baseline=(None, 0), reject_by_annotation=True, preload=True,
+    raw, events, event_id=event_id, tmin=-0.2, tmax=0.6,
+    picks="eeg", baseline=None, reject_by_annotation=True, preload=True,
 )
 print(epochs)
 ```
 
-The marker count includes a deviant near the end of the recording that
-doesn't have the full 600 ms of EEG after it. Why might a tone be left out
-even if the onset itself doesn't fall inside a bad interval?
+Let's look at what we just cut. The vertical line at time zero in each
+trial marks the beep. There's a bit of EEG on either side.
+
+```{python}
+epochs.plot(n_epochs=5, n_channels=8, scalings={"eeg": 100e-6});
+```
+
+Why might a tone be left out even if its onset doesn't fall inside a bad
+interval? Think about the *whole* epoch, including the EEG before the tone.
+
+### Baseline correction
+
+Let's put ten trials from the same electrode, `FCz`, on top of each
+other: five standards and five deviants, all lined up on the beep.
+We're looking at where each trace sits before the sound. We'll compare
+the two tones later, after averaging.
+
+```{python}
+tones = ("standard", "deviant")
+voltage = np.concatenate([
+    epochs[tone][:5].get_data(picks="FCz", units="uV")[:, 0] for tone in tones
+])
+time_ms = epochs.times * 1000
+pre_beep = time_ms <= 0
+means = voltage[:, pre_beep].mean(axis=1)
+
+fig, ax = plt.subplots(figsize=(7, 3), layout="constrained")
+ax.axvspan(-200, 0, color="0.7", alpha=0.2)
+ax.axhline(0, color="0.4", linestyle=":")
+ax.plot(time_ms, voltage.T, alpha=0.8)
+ax.set(title="Before baseline correction", xlabel="Time from tone onset (ms)",
+       ylabel="Voltage (µV)", ylim=(-24, 24))
+plt.show()
+print("Pre-beep means (µV):", ", ".join(f"{mean:z.2f}" for mean in means))
+```
+
+Before we average the trials, let's give each trace its own zero. For each
+trial and electrode, MNE takes the average voltage in the shaded window
+and subtracts it from the **whole** trace. The window is −200 ms
+through tone onset. MNE expects seconds, so we write `(-0.2, 0)`.
+Earlier, `baseline=None` meant *skip the correction*.
+
+Let's plot again. Same trials, same scale. Did the wiggles change shape,
+or did the traces just move up or down?
+
+```{python}
+epochs_corrected = epochs.copy().apply_baseline((-0.2, 0))
+
+voltage = np.concatenate([
+    epochs_corrected[tone][:5].get_data(picks="FCz", units="uV")[:, 0] for tone in tones
+])
+means = voltage[:, pre_beep].mean(axis=1)
+
+fig, ax = plt.subplots(figsize=(7, 3), layout="constrained")
+ax.axvspan(-200, 0, color="0.7", alpha=0.2)
+ax.axhline(0, color="0.4", linestyle=":")
+ax.plot(time_ms, voltage.T, alpha=0.8)
+ax.set(title="After baseline correction", xlabel="Time from tone onset (ms)",
+       ylabel="Voltage (µV)", ylim=(-24, 24))
+plt.show()
+print("Pre-beep means (µV):", ", ".join(f"{mean:z.2f}" for mean in means))
+```
+
+Look at the shaded part again: it now averages to zero for each trace,
+so we can compare them relative to the same pre-beep level. Some traces
+moved up, some moved down. The wiggles are still there.
+We'll keep the pre-tone period when we plot the ERPs so we can see what
+we're comparing the response against.
+
+### One last pass before we average
+
+We've cut our trials and corrected their baselines. Before we average them,
+what should count as a bad trial? We could look for a big spike, a flat
+trace, or several channels jumping at once. The rule depends on what
+we're trying to catch.
+
+For this example, let's drop a trial if **even one channel spends the
+trial unusually far from its usual voltage**. First, express each
+channel's voltage as a **z-score**: subtract that channel's mean and
+divide by its standard deviation. A score of +3 is three standard
+deviations above the channel's mean; −3 is three below.
+
+And here's the useful bit: underneath the MNE object, the EEG is an
+**array of numbers**: trials × channels × samples. Once you know what
+those axes mean, you can ask your own questions of the data.
+
+Take the absolute z-score so excursions in either direction count.
+Average over time, then take the largest channel score in each trial.
+The red dots are trials where that score exceeds 3. A single sample
+above +3 or below −3 isn't enough to drop a trial by itself.
+
+```{python}
+z_cutoff = 3
+data = epochs_corrected.get_data(picks="eeg")
+channel_mean = data.mean(axis=(0, 2), keepdims=True)
+channel_sd = data.std(axis=(0, 2), keepdims=True)
+# A completely flat channel has no variability to standardise.
+z = (data - channel_mean) / np.where(channel_sd > 0, channel_sd, np.inf)
+trial_score = np.abs(z).mean(axis=2).max(axis=1)
+trials = np.arange(1, len(trial_score) + 1)
+flagged = trial_score > z_cutoff
+
+fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
+ax.scatter(trials, trial_score, s=12, color="0.45")
+ax.scatter(trials[flagged], trial_score[flagged], s=18, color="crimson")
+ax.axhline(z_cutoff, color="crimson", linestyle="--", label="Cutoff: 3")
+ax.set(xlabel="Trial (in recording order)", ylabel="Largest mean absolute z-score")
+ax.legend(frameon=False);
+```
+
+Now tell MNE which trials to drop. It records the reason in the **drop
+log**. We do this on a copy so we can come back and try a different cutoff.
+
+```{python}
+screened_epochs = epochs_corrected.copy().drop(np.flatnonzero(flagged), reason="High channel z-score")
+```
+
+Let's count what the automatic rule removed for each tone.
+
+```{python}
+for tone in ("standard", "deviant"):
+    before = len(epochs_corrected[tone])
+    kept = len(screened_epochs[tone])
+    print(f"{tone}: kept {kept} of {before}; dropped {before - kept}")
+```
 
 ### Manual rejection
 
 <img src="https://i.redd.it/numvzf28fcse1.jpeg" alt="A man making a timeout sign." width="116">
 
-We've filtered, flagged bad segments, and epoched. There's one last thing
-worth doing before we compute ERPs: a quick manual scroll through the epochs
-to catch anything that slipped through.
+The z-score rule caught trials with unusually extreme channels. It doesn't
+know what a movement or blink looks like, though. Scroll through the trials
+that are left and look for anything obvious, like a sharp jump across
+several channels.
 
-Click **a trace inside a trial** to mark it as bad; click it again if you
-change your mind. Look for something obvious, like a sharp jump across
-several channels. If you're unsure, keep it. When you're done, close the
-browser yourself and check the counts below before averaging.
+Click **a trace inside a trial** to mark it as bad. Changed your mind?
+Click it again **before closing the browser**. That only undoes a mark
+you made here. To revisit a trial dropped by the z-score rule, go back to
+`epochs_corrected` and rerun the automatic pass with a revised cutoff.
 
 ```{python}
 #| eval: false
 %matplotlib widget
-epochs.plot(scalings={"eeg": 100e-6});
+screened_epochs.plot(scalings={"eeg": 100e-6});
 ```
 
 ```{python}
@@ -99,11 +238,12 @@ epochs.plot(scalings={"eeg": 100e-6});
 %matplotlib inline
 ```
 
-The report uses the epochs from the previous section without any manual
-marks. If you skip the browser, you can do the same.
+Close the browser, then check how many trials you have left to average.
+If you skip the browser, these are the same counts as after the z-score check.
 
 ```{python}
-print(epochs)
+for tone in ("standard", "deviant"):
+    print(f"{tone}: {len(screened_epochs[tone])} trials to average")
 ```
 
 ## What is an ERP?
@@ -123,8 +263,8 @@ Let's average the usable trials separately for each tone. MNE calls
 each average an **`Evoked` object**.
 
 ```{python}
-evoked_standard = epochs["standard"].average()
-evoked_deviant = epochs["deviant"].average()
+evoked_standard = screened_epochs["standard"].average()
+evoked_deviant = screened_epochs["deviant"].average()
 ```
 
 ## Plot the ERPs
@@ -146,29 +286,28 @@ plt.show()
 Messy, right? Every line is one channel — 64 of them, all on top of each
 other. Let's focus on the channels where we'd expect the effect to show up.
 
-### Look for the mismatch negativity
+### Compare the responses around the P300
 
-The **mismatch negativity (MMN)** is an early difference over the
-front and centre of the scalp: the deviant response is more negative
-than the standard response. We'll compare the two conditions over
-`FC1`, `FCz`, `FC2`, and `Cz`. With `combine="mean"`, each line is the
+The **P300** is a positive-going response often seen after a rare,
+task-relevant sound. We'll compare the two conditions over
+`CPz`, `Pz`, `P1`, and `P2`. With `combine="mean"`, each line is the
 average of those four channels for one condition.
 
 ```{python}
-frontocentral_channels = ['FC1', 'FCz', 'FC2', 'Cz']
+parietal_channels = ["CPz", "Pz", "P1", "P2"]
 
 mne.viz.plot_compare_evokeds(
     {'Standard': evoked_standard, 'Deviant': evoked_deviant},
-    picks=frontocentral_channels,
+    picks=parietal_channels,
     combine='mean',
     title='ERP Comparison: Standard vs. Deviant Tone',
     colors={'Standard': 'crimson', 'Deviant': 'dodgerblue'}
 )
 ```
 
-The FieldTrip worked example looks at the difference from **100 to
-170 ms** (0.100 to 0.170 s on this plot). Start there: is the deviant
-below the standard? Does the separation persist toward **250 ms**?
+Look between **300 and 500 ms** (0.3 to 0.5 s on the plot). Is the deviant
+response more positive than the standard response? The name P300 is a
+hint about when to look, not a promise that the peak lands exactly at 300 ms.
 
 ::: {.callout-note}
 ### What can we conclude?
@@ -182,4 +321,20 @@ the experiment would you change to find out?
 
 If the result surprises you, go back to the trial counts or revisit one
 of the choices you made in Notebook 2.
+
+## Save your two averages
+
+Remember `_raw.fif` from Notebook 2? Here we use **`-ave.fif`** because
+we're saving averages: the standard ERP first, then the deviant ERP,
+together in one file. `overwrite=True` replaces the supplied
+`001-ave.fif` in your copy of the practical with the ERPs you just made.
+Notebook 4 reads your pair alongside the nine other participants. The
+HTML report skips the save cell so it leaves the supplied example intact.
+
+```{python}
+#| eval: false
+erp_path = Path("Data/clean/001-ave.fif")
+mne.write_evokeds(erp_path, [evoked_standard, evoked_deviant], overwrite=True)
+print("Saved", erp_path)
+```
 

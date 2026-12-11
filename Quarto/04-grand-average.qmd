@@ -1,0 +1,66 @@
+---
+title: "EEG hands-on 4: Make a grand average"
+subtitle: "Birkbeck · From one participant to ten"
+jupyter: python3
+---
+
+Last time we averaged many trials from one person. Now we'll average across people. Will everybody's EEG look the same? Let's find out.
+
+## Open the participant averages
+
+Last time we saved one person's ERPs. Now we'll open all ten. Use
+`glob("*-ave.fif")` to find the averages in `Data/clean/`. If you ran
+the save cell in Notebook 3, `001-ave.fif` contains the pair you made.
+Otherwise, it contains the supplied example.
+
+```{python}
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import mne
+
+files = sorted(Path("Data/clean").glob("*-ave.fif"))
+```
+
+One file per person, two responses in each file: standard first, deviant
+second. Open each file once with MNE and put the two responses in separate lists.
+
+```{python}
+standards = []
+deviants = []
+for file in files:
+    standard, deviant = mne.read_evokeds(file, verbose=False)
+    standards.append(standard)
+    deviants.append(deviant)
+print(f"Loaded {len(standards)} standard ERPs and {len(deviants)} deviant ERPs")
+```
+
+## Looking at people, then at the group
+
+First plot each person's deviant response at `Pz`. Some wiggles line up; some don't. What would we miss if we only looked at the average?
+
+```{python}
+fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
+for evoked in deviants:
+    ax.plot(evoked.times * 1000, evoked.get_data(picks="Pz", units="uV")[0], alpha=0.45)
+ax.axvline(0, color="0.4", linestyle="--")
+ax.set(xlabel="Time from tone onset (ms)", ylabel="Voltage (µV)", title="Individual deviant ERPs at Pz");
+```
+
+Now average the standards across people, and then the deviants. Each person gets one vote, even if some had more usable trials.
+
+```{python}
+grand_standard = mne.grand_average(standards)
+grand_deviant = mne.grand_average(deviants)
+```
+
+Compare the two group curves over the same electrodes as in Notebook 3. Does the group picture look like the participant you worked on?
+
+```{python}
+mne.viz.plot_compare_evokeds(
+    {"Standard": grand_standard, "Deviant": grand_deviant},
+    picks=["CPz", "Pz", "P1", "P2"], combine="mean", ci=False,
+);
+```
+
+**Two different averages:** Notebook 3 combined trials within one person. This notebook combined people. The grand average describes these ten participants; it doesn't tell you that every participant showed the same response.
