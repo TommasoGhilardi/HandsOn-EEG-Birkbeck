@@ -22,4 +22,4 @@ Open `Reports/01-introduction.html` in your browser. The four HTML reports show 
 3. Open `Notebooks/01-introduction.ipynb`. In the notebook's kernel picker, select Pixi's Python. If it isn't listed, browse to `.pixi/envs/default/python.exe` on Windows or `.pixi/envs/default/bin/python` on macOS and Linux.
 4. Run cells in order with **Shift + Enter**. If Python can't find `../Data/001_raw.fif`, check that the notebook kernel's working directory is `Notebooks/`. If needed, use `%cd` in a notebook cell with the full path to that folder, then rerun the load cell.
 
-Keep `Notebooks/` and `Data/` beside each other. Notebook 2 saves `Data/clean/001_clean_raw.fif` for Notebook 3. If you run Notebook 3's save cell, your averages replace the supplied `Data/clean/001-ave.fif` for Notebook 4.
+Keep `Notebooks/` and `Data/` beside each other. You can start Notebook 3 with the supplied `Data/clean/001_clean_raw.fif`. Notebook 2's save cell replaces it with your cleaned recording. Notebook 3's save cell replaces the supplied `Data/clean/001-ave.fif` with your averages for Notebook 4.

@@ -13,6 +13,8 @@ mne-base = "==1.13.2"
 numpy = "*"
 matplotlib-base = "*"
 scikit-learn = "*"
+pandas = "*"
+statsmodels = "*"
 ipympl = "==0.9.8"
 
 [tasks]

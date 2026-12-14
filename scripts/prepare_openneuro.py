@@ -46,31 +46,79 @@ def read_run(source, subject):
     return raw
 
 
+def burst_noise(rng, sfreq, n_signals, n_samples, low, high):
+    """Filter padded noise so the filter edges stay outside the burst."""
+    pad = int(sfreq)
+    noise = rng.standard_normal((n_signals, n_samples + 2 * pad))
+    filtered = mne.filter.filter_data(noise, sfreq, low, high)
+    return filtered[:, pad:pad + n_samples]
+
+
+def add_movements(raw, rng):
+    """Mix shared cable movement with smaller, local contact disturbances."""
+    sfreq = raw.info["sfreq"]
+    positions = raw.get_montage().get_positions()["ch_pos"]
+    xyz = np.array([positions[name] for name in raw.ch_names])
+    local_rng = np.random.default_rng(43)
+    motion = np.zeros((len(xyz), raw.n_times))
+    # Opposite pulls in different regions survive average re-referencing.
+    movements = [(62.90, 460, "C3", "CP4"), (73.10, 500, "F4", "P7"),
+                 (84.10, 540, "P3", "F8"), (88.62, 600, "FC4", "CP3")]
+    for onset, peak, first, second in movements:
+        mask = (raw.times >= onset) & (raw.times < onset + 0.8)
+        t = raw.times[mask] - onset
+        envelope = np.interp(t, [0, .06, .28, .52, .8], [0, 1, .75, .95, 0])
+        swings = burst_noise(rng, sfreq, 4, len(t), 4, 17)
+        jitter = burst_noise(rng, sfreq, 3, len(t), 18, 55)
+        sources = envelope * (swings[0] + 0.5 * swings[1:] + 0.28 * jitter)
+        sources /= np.max(np.abs(sources), axis=1, keepdims=True)
+        distances = [np.linalg.norm(xyz - positions[name], axis=1) for name in (first, second)]
+        a, b = np.exp(-0.5 * (np.array(distances) / 0.048) ** 2)
+        local = burst_noise(local_rng, sfreq, len(xyz), len(t), 5, 45)
+        gains = np.column_stack((a, -0.8 * b, local_rng.uniform(-0.22, 0.22, len(xyz))))
+        motion[:, mask] = peak * 1e-6 * (gains @ sources + 0.12 * envelope * local)
+    for channel, disturbance in zip(raw.ch_names, motion):
+        raw.apply_function(lambda signal: signal + disturbance, picks=[channel])
+
+
+def add_jaw_burst(raw, rng):
+    """Exaggerated bilateral EMG with a weaker contribution across the scalp."""
+    positions = raw.get_montage().get_positions()["ch_pos"]
+    mask = (raw.times >= 100) & (raw.times < 101.5)
+    seconds = raw.times[mask] - 100
+    envelope = np.interp(seconds, [0, .09, .3, .45, .69, .9, 1.14, 1.37, 1.5],
+                         [0, .9, 1, .65, 1, .78, 1, .85, 0])
+    emg = burst_noise(rng, raw.info["sfreq"], 3 + len(raw.ch_names), len(seconds), 20, 120)
+    shared, left, right = emg[:3]
+    for i, channel in enumerate(raw.ch_names):
+        # Weight by distance in metres from the nearest temporal electrode.
+        distances = [np.linalg.norm(positions[channel] - positions[name])
+                     for name in ("T7", "FT7", "T8", "FT8")]
+        lateral = np.tanh(positions[channel][0] / 0.035)
+        side = ((1 - lateral) * left + (1 + lateral) * right) / 2
+        weight = np.exp(-0.5 * (min(distances) / 0.05) ** 2)
+        amplitude = (115 + 455 * weight) * 1e-6
+        activity = 0.3 * shared + 0.6 * side + 0.74 * emg[i + 3]
+        jaw = np.zeros(raw.n_times)
+        jaw[mask] = amplitude * envelope * activity
+        raw.apply_function(lambda signal: signal + jaw, picks=[channel])
+
+
 def add_teaching_artifacts(raw):
     rng = np.random.default_rng(42)
-    raw.apply_function(lambda signal: np.zeros_like(signal), picks=["Fp1"])
     noise = rng.normal(0, 250e-6, size=raw.n_times)
     raw.apply_function(lambda signal: signal + noise, picks=["P4"])
-    add_practice_mains_hum(raw, flat_channel="Fp1")
-
-    motion = np.zeros(raw.n_times)
-    for onset, strength in [(62.9, 250), (73.1, 350), (84.1, 475), (88.62, 600)]:
-        motion += strength * 1e-6 * np.interp(
-            raw.times - onset, [0, 0.08, 0.25, 0.8], [0, 1, 0.6, 0], left=0, right=0,
-        )
-    for channel, scale in [("C3", 1), ("CP4", -0.7), ("CP1", 0.45)]:
-        raw.apply_function(lambda signal: signal + scale * motion, picks=[channel])
-
-    # A short, tapered burst of fast activity to imitate jaw muscle activity.
-    jaw = np.zeros(raw.n_times)
-    mask = (raw.times >= 100) & (raw.times < 100.8)
-    seconds = raw.times[mask] - 100
-    frequencies = np.arange(30, 101, 4)
-    phases = rng.uniform(0, 2 * np.pi, len(frequencies))
-    burst = np.sin(2 * np.pi * frequencies[:, None] * seconds + phases[:, None]).sum(axis=0)
-    jaw[mask] = 30e-6 * np.hanning(len(seconds)) * burst
-    raw.apply_function(lambda signal: signal + jaw, picks=["FT7", "T7", "FT8", "T8"])
+    add_practice_mains_hum(raw, flat_channel="FC5")
+    add_movements(raw, rng)
+    add_jaw_burst(raw, rng)
     raw.info["description"] += "; teaching copy: simulated channel faults, mains, motion and jaw activity"
+
+
+def reference_teaching_copy(raw):
+    """Use a local left reference, keeping only the simulated dropout flat."""
+    raw.set_eeg_reference(["P9", "P7", "TP7"])
+    raw.apply_function(lambda signal: np.zeros_like(signal), picks=["FC5"])
+    raw.info["description"] += "; re-referenced to mean of P9, P7 and TP7 for teaching"
 
 
 def prepare_evokeds(raw, subject, output):
@@ -111,6 +159,7 @@ def main():
         if subject == SUBJECTS[0]:
             teaching = raw.copy().crop(tmax=480, include_tmax=False)
             add_teaching_artifacts(teaching)
+            reference_teaching_copy(teaching)
             save_verified(teaching, args.output.resolve() / "001_raw.fif")
         prepare_evokeds(raw, subject, group)
 

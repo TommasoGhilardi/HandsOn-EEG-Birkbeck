@@ -42,7 +42,7 @@ jobs:
       - name: Check the build
         run: |
           test -f dist/static/pyodide-lock/pyodide-lock.json
-          test -f dist/files/Welcome.md
+          test -f dist/files/Welcome.ipynb
           test -f dist/files/Notebooks/01-introduction.ipynb
           test -f dist/files/Notebooks/02-cleaning.ipynb
           test -f dist/files/Notebooks/03-erp.ipynb
@@ -50,6 +50,7 @@ jobs:
           test -f dist/files/Data/clean/010-ave.fif
           test -f dist/files/Data/001_raw.fif
           test -f dist/files/eeg-practical.zip
+          test "$(find dist/files -maxdepth 1 -name '*.zip' | wc -l)" -eq 1
           for lesson in 01-introduction 02-cleaning 03-erp 04-grand-average; do
             test -f "dist/files/Reports/$lesson.html" || exit 1
           done

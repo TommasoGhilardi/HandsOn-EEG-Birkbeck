@@ -10,4 +10,28 @@ mne-base = "==1.13.2"
 numpy = "*"
 matplotlib-base = "*"
 scikit-learn = "*"
+pandas = "*"
+statsmodels = "*"
 ipympl = "==0.9.8"
+
+[environments]
+lite = { features = ["lite"], no-default-feature = true }
+
+[feature.lite.dependencies]
+python = "3.12.*"
+
+# Keep the browser build tools in sync with requirements-lite.txt.
+[feature.lite.pypi-dependencies]
+jupyterlite-core = "==0.8.8"
+jupyterlite-pyodide-kernel = { version = "==0.8.8", extras = ["lock"] }
+ipympl = "==0.9.8"
+jupyterlab-widgets = "*"
+jupyter-server = "*"
+jupyterlab-quarto = "==0.3.5"
+pyyaml = "*"
+
+[feature.lite.tasks]
+preview = "python scripts/preview_lite.py preview"
+refresh = "python scripts/preview_lite.py refresh"
+serve = "python scripts/preview_lite.py serve"
+rebuild = "python scripts/preview_lite.py rebuild"

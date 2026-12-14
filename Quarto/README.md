@@ -16,7 +16,7 @@ Quarto/
 ## Set up once
 
 1. Install [Positron](https://positron.posit.co/) and [Pixi](https://pixi.sh/latest/installation/).
-2. Unzip the download. In Positron, choose **File → Open Folder** and select the `Quarto/` folder containing `pixi.toml`. Open **Terminal → New Terminal** and run:
+2. In Positron, choose **File → Open Folder** and select the repository's `Quarto/` folder containing `pixi.toml`. Open **Terminal → New Terminal** and run:
 
    ```sh
    pixi install --locked
@@ -30,7 +30,7 @@ Quarto/
 
 Open `01-introduction.qmd` and use the **Run Cell** triangle above each Python block. Read a bit, run a bit, and look at the result before moving on. Run the blocks in order and keep the working directory at the project root, beside `Data/`. You can change an argument and rerun just that block—for example, try shortening the first trace plot from 17 seconds to 5.
 
-- In **lesson 2**, run the save block to write `Data/clean/001_clean_raw.fif`. Lesson 3 opens that continuous recording.
+- In **lesson 2**, the save block replaces `Data/clean/001_clean_raw.fif` with your cleaned recording. If you start with lesson 3, you'll use the supplied recording instead.
 - In **lesson 3**, run the save block to replace the supplied `Data/clean/001-ave.fif` with your own two averages for participant 001.
 - In **lesson 4**, read the ten `-ave.fif` files in `Data/clean/`. If you skipped the save block in lesson 3, you'll use the supplied pair for participant 001 instead.
 

@@ -6,76 +6,283 @@ jupyter: python3
 
 Last time we averaged many trials from one person. Now we'll average across people. Will everybody's EEG look the same? Let's find out.
 
-## Open the participant averages
+## Open the ten participant files
 
-Last time we saved one person's ERPs. Now we'll open all ten. Use
-`glob("*-ave.fif")` to find the averages in `Data/clean/`. If you ran
-the save cell in Notebook 3, `001-ave.fif` contains the pair you made.
+In Notebook 3 we plotted the mean of four electrodes, but saved all 64.
+Each `-ave.fif` file holds one person's two full ERPs: standard and deviant.
+If you ran the save cell in Notebook 3, `001-ave.fif` contains your pair.
 Otherwise, it contains the supplied example.
 
 ```{python}
 from pathlib import Path
 
+import ipympl
 import matplotlib.pyplot as plt
 import mne
+import pandas as pd
+from statsmodels.formula.api import mixedlm
 ```
 
 ::: {.callout-warning}
-### JupyterLite plotting setup
+### Using JupyterLite? Run this cell after the imports
 
-For this practical, we quiet routine MNE messages and choose the Matplotlib trace viewer. If you're running the `.qmd` locally and already have a viewer that works, you can skip this setup cell.
+This turns on interactive plots and keeps MNE's messages short. Running locally? You can skip this if your plots already work.
 
 ```{python}
+#| eval: false
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
+%matplotlib widget
 ```
 :::
 
-Find the ten participant files:
+How can we keep everyone's ERPs together and still find one person's data?
+We'll use a Python **dictionary** called `participants`. Let's start with
+an empty one.
+
+```{python}
+participants = {}
+participants
+```
+
+The empty braces `{}` tell us there's nothing in it yet. We'll read one
+file at a time. For `001-ave.fif`, we take `"001"` from the filename and
+use it as the **key**. What do we store under that key? Both ERPs from
+the file: the standard (frequent) tone first and the deviant (rare) tone second.
 
 ```{python}
 files = sorted(Path("Data/clean").glob("*-ave.fif"))
+for file in files:
+    participant = file.stem.split("-")[0]  # "001-ave" → "001"
+    participants[participant] = mne.read_evokeds(file, verbose=False)
 ```
 
-One file per person, two responses in each file: standard first, deviant
-second. Open each file once with MNE and put the two responses in separate lists.
+Let's look at the whole dictionary. Can you find where `"001"` ends and
+`"002"` begins?
+
+```{python}
+participants
+```
+
+To see just one person's ERPs, put their ID in square brackets.
+
+```{python}
+participants["001"]
+```
+
+Look for `standard` and `deviant`. Each is an MNE `Evoked` object.
+How many channels does each one have?
+
+## Four electrodes, one curve
+
+We still have all 64 electrodes for each tone. We could look at each one
+separately, but for the P300 we're interested in the average response
+over the same four electrodes we used in Notebook 3: `CPz`, `Pz`, `P1`
+and `P2`. This group of electrodes is our **region of interest (ROI)**.
+
+Let's give the two ERPs for participant `001` their own names.
+
+```{python}
+standard, deviant = participants["001"]
+```
+
+Where are our four electrodes in the list of 64 channels? We can ask
+MNE to look up their positions by name.
+
+```{python}
+channels = ["CPz", "Pz", "P1", "P2"]
+picks = mne.pick_channels(standard.ch_names, include=channels)
+picks
+```
+
+These four numbers are positions in the channel list. All our recordings
+use the same channel order, so we can reuse them for everyone.
+
+We'll call the new channel `Centroparietal` after the area of the scalp
+these electrodes cover. We use another dictionary to tell MNE which
+electrodes to combine under that name.
+
+```{python}
+region = {"Centroparietal": picks}
+region
+```
+
+Average those four voltages **at each time point** for the standard tone.
+What changed in the output: the channel count, the time range, or both?
+
+```{python}
+example = mne.channels.combine_channels(standard, region, method="mean", verbose=False)
+example
+```
+
+**Four electrodes in, one curve out.** It's still an `Evoked` with the same
+time axis. Now let's do this for both tones for everyone. We'll start
+with three empty lists:
+
+- `standards` collects one standard curve per person.
+- `deviants` collects one deviant curve per person.
+- `labelled_curves` keeps the same curves with each person's ID and the
+  tone label. We'll need those labels for our table later.
 
 ```{python}
 standards = []
 deviants = []
-for file in files:
-    standard, deviant = mne.read_evokeds(file, verbose=False)
-    standards.append(standard)
-    deviants.append(deviant)
-print(f"Loaded {len(standards)} standard ERPs and {len(deviants)} deviant ERPs")
+labelled_curves = []
+
+for participant in participants:
+    standard, deviant = participants[participant]
+    standard_curve = mne.channels.combine_channels(standard, region, method="mean", verbose=False)
+    deviant_curve = mne.channels.combine_channels(deviant, region, method="mean", verbose=False)
+
+    standards.append(standard_curve)
+    deviants.append(deviant_curve)
+    labelled_curves.append([participant, "standard", standard_curve])
+    labelled_curves.append([participant, "deviant", deviant_curve])
 ```
 
-## Looking at people, then at the group
-
-First plot each person's deviant response at `Pz`. Some wiggles line up; some don't. What would we miss if we only looked at the average?
+With ten people and two tones, how many entries do you expect in each list?
 
 ```{python}
-fig, ax = plt.subplots(figsize=(8, 3), layout="constrained")
-for evoked in deviants:
-    ax.plot(evoked.times * 1000, evoked.get_data(picks="Pz", units="uV")[0], alpha=0.45)
-ax.axvline(0, color="0.4", linestyle="--")
-ax.set(xlabel="Time from tone onset (ms)", ylabel="Voltage (µV)", title="Individual deviant ERPs at Pz");
+print("Standard curves:", len(standards))
+print("Deviant curves:", len(deviants))
+print("Labelled curves:", len(labelled_curves))
 ```
 
-Now average the standards across people, and then the deviants. Each person gets one vote, even if some had more usable trials.
+That's ten curves for each tone and twenty labelled entries. Let's look
+at the first curve in each tone list. Python counts from zero.
+
+```{python}
+standards[0]
+```
+
+```{python}
+deviants[0]
+```
+
+Can you find those same two curves in the first two labelled entries?
+
+```{python}
+labelled_curves[:2]
+```
+
+Both entries start with `"001"`. The next item tells us which tone the
+person heard, and the last item is their four-electrode average for that tone.
+
+## Make the grand average
+
+Give MNE a list of the ten standard curves, then a list of the ten deviant
+curves.
 
 ```{python}
 grand_standard = mne.grand_average(standards)
 grand_deviant = mne.grand_average(deviants)
 ```
 
-Compare the two group curves over the same electrodes as in Notebook 3. Does the group picture look like the participant you worked on?
+Let's have a look at our grand average for the standard tone:
 
 ```{python}
+grand_standard
+```
+
+**N = 10** means ten participants contributed to this average. In Notebook 3,
+we averaged trials within one person. Here, we averaged responses across
+people. Each person gets one vote, even if some had more usable trials.
+
+Plot the two group curves. Which one sits higher in the shaded window?
+
+```{python}
+fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
+ax.axvspan(300, 500, color="0.92")
 mne.viz.plot_compare_evokeds(
     {"Standard": grand_standard, "Deviant": grand_deviant},
-    picks=["CPz", "Pz", "P1", "P2"], combine="mean", ci=False,
+    picks="Centroparietal", axes=ax, time_unit="ms", ci=False,
+    title="Ten people, two grand averages",
 );
 ```
 
-**Two different averages:** Notebook 3 combined trials within one person. This notebook combined people. The grand average describes these ten participants; it doesn't tell you that every participant showed the same response.
+**Now we have two group curves.** We averaged people for the plot, and we
+still have everyone’s individual curves for the test.
+
+## From waveforms to a table
+
+**For the picture, we averaged people and kept time. For the test, we
+average time and keep people.** Go back to the individual waveforms and
+cut out the shaded window. Use a copy so we keep the full curve. MNE
+exports the cut waveform to pandas, with time in seconds and voltage in µV.
+
+```{python}
+window = example.copy().crop(0.3, 0.5)
+window.to_data_frame(index="time", time_format=None).head()
+```
+
+Now take the mean of that one voltage column for each person and each tone.
+Find `001` in the finished table. Why does that ID appear twice?
+
+```{python}
+rows = []
+for participant, condition, waveform in labelled_curves:
+    window = waveform.copy().crop(0.3, 0.5)
+    voltages = window.to_data_frame(index="time", time_format=None)
+    mean_uv = voltages["Centroparietal"].mean()
+    rows.append([participant, condition, mean_uv])
+
+amplitudes = pd.DataFrame(rows, columns=["participant", "condition", "mean_uv"])
+amplitudes
+```
+
+**All those wiggles, one little table.** Ten people, two tones, twenty
+measurements. This is the table we give to the model. Save a copy as a CSV
+beside the data:
+
+```{python}
+#| eval: false
+amplitudes.to_csv("Data/p300-amplitudes.csv", index=False)
+```
+
+## Was the deviant response higher?
+
+First, tell the model to use **standard** as the reference. Then a positive
+estimate for deviant means its response was higher.
+
+```{python}
+amplitudes["condition"] = pd.Categorical(amplitudes["condition"], ["standard", "deviant"])
+```
+
+Each person supplied **both** measurements. The mixed-effects model keeps
+that pairing by giving each participant their own starting level (a
+*random intercept*). `mean_uv ~ condition` asks how the voltage changes
+with the tone.
+
+```{python}
+model = mixedlm("mean_uv ~ condition", amplitudes, groups=amplitudes["participant"])
+fit = model.fit()
+```
+
+In the summary, find `condition[T.deviant]`. Its coefficient (`Coef.`) is
+the estimated deviant-minus-standard difference in µV. The last two
+columns give the approximate 95% confidence interval.
+
+```{python}
+fit.summary()
+```
+
+Does the interval include zero? If it sits above zero, the model supports a
+more positive deviant response **on average**.
+
+**So, was the deviant higher?** With the supplied data, yes: about **3.3 µV**
+more positive across our four electrodes from 300 to 500 ms. Your estimate
+can change if you saved your own ERPs for `001`. It's a small teaching
+example: the model assumes similar spread for the two tones, and ten
+people leave some uncertainty.
+
+## From beeps to brainwaves 🎉
+
+**You made it!** You started with one person's wiggly EEG traces and ended
+up asking a question about ten people: did the brain respond differently
+to the rare tone?
+
+You spotted noisy channels, lined up trials with a beep and read a scalp
+map. Now you can look at two ERP curves and explain who and what went
+into each one. **That's worth a little happy dance.**
+
+<p align="center"><img src="_resources/happy-brain.gif" width="240" alt="A smiling brain does a happy dance under falling confetti."></p>

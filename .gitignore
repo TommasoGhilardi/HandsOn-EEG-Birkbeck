@@ -2,11 +2,12 @@
 /old/
 *.fif
 
-# The teaching recording is tracked so JupyterLite can serve it. Everything
-# else in Data/ is rebuilt by the lesson or by scripts/prepare_data.py.
+# Supply the recordings and averages so each lesson can run independently.
 !/Data/001_raw.fif
+!/Data/clean/001_clean_raw.fif
 !/Data/clean/*-ave.fif
 !/Quarto/Data/001_raw.fif
+!/Quarto/Data/clean/001_clean_raw.fif
 !/Quarto/Data/clean/*-ave.fif
 
 /.quarto/
@@ -16,6 +17,7 @@
 __pycache__/
 
 **/*.quarto_ipynb
+**/*.quarto_ipynb_[0-9]*
 
 # JupyterLite build output
 /site/
