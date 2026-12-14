@@ -29,6 +29,46 @@ PROJECT_ZIP = "eeg-practical.zip"
 NOTEBOOKS = tuple(Path(f"Notebooks/{chapter}.ipynb") for chapter in CHAPTERS)
 REPORTS = tuple(Path(f"Reports/{chapter}.html") for chapter in CHAPTERS)
 
+SETUP_README = """\
+# Run the EEG notebooks on your computer
+
+**In class, use the [online practical](https://tommasoghilardi.github.io/HandsOn-EEG-Birkbeck/).**
+No installation is needed. To work on your computer after class, unzip the
+entire download and keep the folders together.
+
+## Just want to read?
+
+Open `Reports/01-introduction.html` in your browser. The four HTML reports
+show the worked code, plots and results.
+
+## Run the notebooks in Positron
+
+1. Install [Positron](https://positron.posit.co/) to open and run notebooks,
+   and [Pixi](https://pixi.sh/latest/installation/) to install Python and the
+   required packages. You don't need to install Python or MNE separately.
+2. In Positron, choose **File → Open Folder** and select the `EEG-practical/`
+   folder containing `pixi.toml`.
+3. Choose **Terminal → New Terminal** and run:
+
+   ```sh
+   pixi install --locked
+   ```
+
+   Wait for Pixi to finish installing the packages.
+4. Open `Notebooks/01-introduction.ipynb`. In the notebook's kernel picker,
+   select Pixi's Python.
+5. Run the cells in order with **Shift + Enter**.
+
+## Troubleshooting
+
+- **Terminal can't find `pixi`?** Restart Positron and open a new terminal.
+- **Pixi's Python isn't listed?** Browse to `.pixi/envs/default/python.exe`
+  on Windows or `.pixi/envs/default/bin/python` on macOS and Linux.
+- **File not found?** Run `%pwd` in a notebook cell. If the path doesn't end
+  in `Notebooks`, use `%cd` followed by the full path to that folder, then
+  try again.
+"""
+
 
 def package_practical(contents: Path) -> None:
     """Bundle the local notebooks, data, reports and their setup instructions."""
@@ -40,8 +80,7 @@ def package_practical(contents: Path) -> None:
         # Use the original Python 3 kernelspec, not the browser's Pyodide kernelspec.
         for relative in (*NOTEBOOKS, "pixi.toml", "pixi.lock"):
             archive.write(ROOT / relative, project / relative)
-        archive.write(ROOT / "Local-setup.md", project / "README.md")
-        archive.write(ROOT / "Quarto/Data-notes.md", project / "Data-notes.md")
+        archive.writestr((project / "README.md").as_posix(), SETUP_README)
 
 
 def write_welcome_redirect(output: Path) -> None:

@@ -1,5 +1,8 @@
 /.pixi/
 /old/
+/AGENTS.md
+/Quarto/Data-notes.md
+/Quarto/README.md
 *.fif
 
 # Supply the recordings and averages so each lesson can run independently.
