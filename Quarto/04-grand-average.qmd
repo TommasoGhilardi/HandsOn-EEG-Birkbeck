@@ -4,14 +4,23 @@ subtitle: "Birkbeck · From one participant to ten"
 jupyter: python3
 ---
 
-Last time we averaged many trials from one person. Now we'll average across people. Will everybody's EEG look the same? Let's find out.
+In Notebook 3, we saw a more positive response to the rare tone in one
+participant. How consistent is that pattern across people?
 
 ## Open the ten participant files
 
-In Notebook 3 we plotted the mean of four electrodes, but saved all 64.
-Each `-ave.fif` file holds one person's two full ERPs: standard and deviant.
-If you ran the save cell in Notebook 3, `001-ave.fif` contains your pair.
-Otherwise, it contains the supplied example.
+Normally, we'd repeat the cleaning and ERP analysis for each participant.
+We've supplied ten `-ave.fif` files in `Data/clean/`, one per person.
+Each contains two ERPs, standard and deviant, with all 64 electrodes.
+
+::: {.callout-note}
+### Why might my trial counts look different?
+
+We prepared the supplied averages from full recordings using the same
+cleaning procedure for everyone. In class, we used just eight minutes
+and cleaned them a little differently. If you saved your ERPs in Notebook 3,
+we'll use your pair for participant `001`.
+:::
 
 ```{python}
 from pathlib import Path
@@ -37,40 +46,31 @@ mne.viz.set_browser_backend("matplotlib")
 :::
 
 How can we keep everyone's ERPs together and still find one person's data?
-We'll use a Python **dictionary** called `participants`. Let's start with
-an empty one.
+We'll use a Python **dictionary** called `participants`. For each file,
+we'll use the participant's ID as the **key** and store both ERPs under it.
 
 ```{python}
 participants = {}
-participants
-```
-
-The empty braces `{}` tell us there's nothing in it yet. We'll read one
-file at a time. For `001-ave.fif`, we take `"001"` from the filename and
-use it as the **key**. What do we store under that key? Both ERPs from
-the file: the standard (frequent) tone first and the deviant (rare) tone second.
-
-```{python}
 files = sorted(Path("Data/clean").glob("*-ave.fif"))
+
 for file in files:
     participant = file.stem.split("-")[0]  # "001-ave" → "001"
     participants[participant] = mne.read_evokeds(file, verbose=False)
 ```
 
-Let's look at the whole dictionary. Can you find where `"001"` ends and
-`"002"` begins?
+Did we load all ten participants? Let's check the IDs.
 
 ```{python}
-participants
+participants.keys()
 ```
 
-To see just one person's ERPs, put their ID in square brackets.
+What did we store under `"001"`?
 
 ```{python}
 participants["001"]
 ```
 
-Look for `standard` and `deviant`. Each is an MNE `Evoked` object.
+Look for the two `Evoked` objects: `standard` first, then `deviant`.
 How many channels does each one have?
 
 ## Four electrodes, one curve
@@ -148,18 +148,7 @@ print("Deviant curves:", len(deviants))
 print("Labelled curves:", len(labelled_curves))
 ```
 
-That's ten curves for each tone and twenty labelled entries. Let's look
-at the first curve in each tone list. Python counts from zero.
-
-```{python}
-standards[0]
-```
-
-```{python}
-deviants[0]
-```
-
-Can you find those same two curves in the first two labelled entries?
+Let's check the first two labelled entries.
 
 ```{python}
 labelled_curves[:2]
@@ -170,8 +159,9 @@ person heard, and the last item is their four-electrode average for that tone.
 
 ## Make the grand average
 
-Give MNE a list of the ten standard curves, then a list of the ten deviant
-curves.
+In Notebook 3 we averaged **trials** within one person. Now we'll average
+**people**. At each time point, MNE takes the mean voltage across the ten
+participants. That's a **grand average**. We'll make one for each tone.
 
 ```{python}
 grand_standard = mne.grand_average(standards)
@@ -184,11 +174,11 @@ Let's have a look at our grand average for the standard tone:
 grand_standard
 ```
 
-**N = 10** means ten participants contributed to this average. In Notebook 3,
-we averaged trials within one person. Here, we averaged responses across
-people. Each person gets one vote, even if some had more usable trials.
+**N = 10** means ten participants contributed to this average. Each person
+gets one vote, even if some had more usable trials.
 
-Plot the two group curves. Which one sits higher in the shaded window?
+Which group curve sits higher in the shaded window, **300 to 500 ms**
+after the tone?
 
 ```{python}
 fig, ax = plt.subplots(figsize=(8, 4), layout="constrained")
@@ -200,14 +190,14 @@ mne.viz.plot_compare_evokeds(
 );
 ```
 
-**Now we have two group curves.** We averaged people for the plot, and we
-still have everyone’s individual curves for the test.
+Does the difference between the grand averages mean that everyone
+showed the same pattern? Let's go back to the individual curves.
 
 ## From waveforms to a table
 
 **For the picture, we averaged people and kept time. For the test, we
-average time and keep people.** Go back to the individual waveforms and
-cut out the shaded window. Use a copy so we keep the full curve. MNE
+average time and keep people.** Let's start with the standard curve for
+`001`. We'll crop a copy to the shaded window. MNE
 exports the cut waveform to pandas, with time in seconds and voltage in µV.
 
 ```{python}
@@ -239,7 +229,33 @@ beside the data:
 amplitudes.to_csv("Data/p300-amplitudes.csv", index=False)
 ```
 
-## Was the deviant response higher?
+## Does everyone show the same pattern?
+
+Let's join each person's two measurements with a line. The thicker black
+line shows the group means for the same 300–500 ms window.
+
+```{python}
+fig, ax = plt.subplots(figsize=(6, 4), layout="constrained")
+for participant in participants:
+    person = amplitudes[amplitudes["participant"] == participant]
+    ax.plot(person["condition"], person["mean_uv"], marker="o", alpha=0.6)
+
+group_means = amplitudes.groupby("condition", sort=False)["mean_uv"].mean()
+ax.plot(group_means.index, group_means, "ko-", linewidth=3, label="Group mean")
+ax.set_ylabel("Mean voltage (µV)")
+ax.legend()
+plt.show()
+```
+
+Follow each thin line from standard to deviant. How many go upwards?
+Does everyone show the same size of change?
+
+## Was the deviant response higher on average?
+
+We have twenty measurements, but only ten people. Each line connects
+two measurements from the **same person**. Our mixed-effects model
+keeps that pairing by allowing each participant their own starting
+level (a *random intercept*).
 
 First, tell the model to use **standard** as the reference. Then a positive
 estimate for deviant means its response was higher.
@@ -248,10 +264,8 @@ estimate for deviant means its response was higher.
 amplitudes["condition"] = pd.Categorical(amplitudes["condition"], ["standard", "deviant"])
 ```
 
-Each person supplied **both** measurements. The mixed-effects model keeps
-that pairing by giving each participant their own starting level (a
-*random intercept*). `mean_uv ~ condition` asks how the voltage changes
-with the tone.
+`mean_uv ~ condition` asks how the voltage changes with the tone.
+`groups` tells the model which measurements belong together.
 
 ```{python}
 model = mixedlm("mean_uv ~ condition", amplitudes, groups=amplitudes["participant"])
@@ -269,17 +283,16 @@ fit.summary()
 Does the interval include zero? If it sits above zero, the model supports a
 more positive deviant response **on average**.
 
-**So, was the deviant higher?** With the supplied data, yes: about **3.3 µV**
-more positive across our four electrodes from 300 to 500 ms. Your estimate
-can change if you saved your own ERPs for `001`. It's a small teaching
-example: the model assumes similar spread for the two tones, and ten
-people leave some uncertainty.
-
 ## From beeps to brainwaves 🎉
 
-**You made it!** You started with one person's wiggly EEG traces and ended
-up asking a question about ten people: did the brain respond differently
-to the rare tone?
+**Did the brain respond differently to the rare tone?** In this experiment,
+yes. With the supplied data, the response to the deviant was on average
+**3.3 µV more positive** across our four electrodes from 300 to 500 ms.
+Your estimate may differ if you saved your own ERPs for `001`.
+
+The rare tone was also higher in pitch and called for a button press.
+How would you change the experiment to find out whether rarity itself
+made a difference?
 
 You spotted noisy channels, lined up trials with a beep and read a scalp
 map. Now you can look at two ERP curves and explain who and what went

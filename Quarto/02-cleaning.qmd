@@ -172,17 +172,17 @@ changes over time, it shows how the signal's power is distributed across
 frequencies. Read **frequency in Hz** along the bottom. The higher the curve
 at a given frequency, the more power the signal has there.
 
-MNE estimates the power in short stretches of EEG. For each channel,
-`average="median"` takes the middle estimate at each frequency, so a
-brief, noisy burst has less influence.
+Let's start with one electrode, `Cz`, near the centre of the head.
+MNE estimates power in short stretches of EEG. `average="median"` takes
+the middle estimate at each frequency, so a brief, noisy burst has less
+influence.
 
-When we plot the spectrum, `average=True` gives us one curve for all
-64 channels. **At what frequency would you expect to see a peak if the
+**At what frequency would you expect to see a peak if the
 electrodes picked up interference from the building's wiring?**
 
 ```{python}
-spectrum = raw.compute_psd(fmax=65, average="median")
-spectrum.plot(average=True);
+spectrum = raw.compute_psd(picks="Cz", fmax=65, average="median")
+spectrum.plot();
 ```
 
 See the narrow peak at **50 Hz**? That's the frequency of the UK mains
@@ -212,12 +212,12 @@ narrow band of frequencies. We'll set the width to 1 Hz and centre it on 50 Hz.
 working.notch_filter(50, notch_widths=1);
 ```
 
-Let's plot the average spectrum again using the same channels.
+Let's plot the spectrum at `Cz` again.
 What happened at 50 Hz? How about at 40 Hz?
 
 ```{python}
-notched_spectrum = working.compute_psd(fmax=65, average="median")
-notched_spectrum.plot(average=True);
+notched_spectrum = working.compute_psd(picks="Cz", fmax=65, average="median")
+notched_spectrum.plot();
 ```
 
 There's now a dip where the 50 Hz peak used to be. The filter reduces
@@ -249,8 +249,8 @@ Let's check the spectrum once more. Follow the curve from 40 to 50 Hz.
 Does the power drop all at once or gradually?
 
 ```{python}
-filtered_spectrum = working.compute_psd(fmax=65, average="median")
-filtered_spectrum.plot(average=True);
+filtered_spectrum = working.compute_psd(picks="Cz", fmax=65, average="median")
+filtered_spectrum.plot();
 ```
 
 Now look at the other end. What happened to the peak close to 0 Hz?
@@ -295,6 +295,14 @@ Fortunately, MNE can help us narrow down which channels to inspect.
 changes from one sample to the next. It can mark stretches where the
 voltage changes **too little** or **too much**. If those stretches cover
 enough of the recording, MNE suggests the whole channel for inspection.
+
+::: {.callout-note}
+### How flat is too flat? How noisy is too noisy?
+
+We've chosen the thresholds below for this recording. With your own
+data, try different values and check which traces they flag. Do they
+match the ones you'd have picked by eye?
+:::
 
 ### Flat channels
 
@@ -394,10 +402,9 @@ recover exactly what those two electrodes would have measured.
 
 ## The participant: movement, muscles and eyes
 
-We've filtered the recording, changed the reference and dealt with the
-bad channels. So, is our EEG clean now?
-
-Not quite. There's another source of noise to consider: the participant.
+So far, we've asked **which electrodes can we trust?** Now let's look
+at what happens when the participant moves. Even a reliable electrode
+can pick up a disturbance. So **which moments can we trust?**
 
 ### What happens when the participant moves?
 
@@ -516,9 +523,12 @@ for i in range(len(windows.drop_log)):  # Check each window
 bad_starts
 ```
 
-Now that we know when each rejected window starts, we can add those
-intervals to the annotations on `working`. Each window lasts half a
-second, so we'll use `window_length` as the duration of each `BAD_segment`.
+In our example, we found 11 bad windows. Does that mean the participant
+moved 11 times? Look at `62.5` and `63.0`. The second window starts
+just as the first ends. One movement can span several windows.
+
+Let's mark each rejected window on `working` as a `BAD_segment`.
+We'll use `window_length` for the duration of each mark.
 Run this cell once. It's fine if a mark overlaps one you drew by hand.
 
 ```{python}
@@ -534,16 +544,16 @@ working.plot(start=87, duration=10, n_channels=64, scalings={"eeg": 100e-6});
 Compare `FC4` and `CP3` around 89 seconds. Do the red bands cover
 the stretch of EEG you would have marked yourself?
 
-### What about blinks?
+### What about blinks and eye movements?
 
-We've seen how movement and muscle activity can affect our EEG. Clenching
-your jaw was a rather extreme example, but much smaller movements can
-leave a clear trace too. Think about how often you blink in eight minutes.
+Clenching your jaw was an extreme example. Even moving your eyes can
+leave a clear trace in the EEG. There's a small voltage difference between
+the front and back of each eye. When we blink or move our eyes, the
+voltage picked up by nearby electrodes can change.
 
-There's a small voltage difference between the front and back of each
-eye. When we blink, our eyelids move over the front of our eyes, changing
-the voltage picked up by nearby electrodes. How far across the scalp
-can we see the effect of a single blink?
+Participants in this experiment were asked to **keep their eyes closed**.
+Does that rule out eye movements? Try closing your eyes and looking
+from left to right.
 
 Look at `Fp2`, just above the right eye, around **211 seconds**. Can you
 spot a large deflection? Follow it back to `Fz`, `Cz` and `Pz`. What
@@ -556,10 +566,11 @@ working.plot(start=207, duration=10, n_channels=64, scalings={"eeg": 100e-6});
 The deflection is largest at the front. Could we find similar peaks
 throughout the recording?
 
-We'd normally look for blinks using electrodes placed near the eyes to
-record eye activity (EOG). We don't have dedicated EOG channels here,
+Electrodes near the eyes can record an **electrooculogram (EOG)**.
+We don't have dedicated EOG channels here,
 so we'll ask MNE's `find_eog_events()` to look for peaks in `Fp2`.
-It's an EEG channel, so a peak is a **possible blink**, not proof of one.
+`Fp2` also picks up brain activity, so a peak alone can't tell us
+whether the participant blinked, moved their eyes or did neither.
 
 ```{python}
 blink_events = mne.preprocessing.find_eog_events(working, ch_name="Fp2")
@@ -579,21 +590,20 @@ blink_times[:5]
 What can we do with those times? We have two options.
 
 - **Mark the interval.** Leave out any trial that overlaps it.
-- **Reduce the blink.** Use ICA to estimate how much of the signal came
-  from the eyes. If the correction works well, we may be able to keep the trial.
+- **Correct the signal.** Use ICA to reduce the contribution from the
+  eyes. If it works well, we may be able to keep the trial.
 
-We'll use the first option for our ERP. Before we add any blink marks,
-let's keep a copy for the optional ICA exercise. It already has our
-movement and muscle marks. We want ICA to see the blinks so it can
-learn what they have in common.
+We'll use the first option for our ERP. Before we mark these peaks,
+let's keep a copy for the optional ICA exercise. That way, ICA can
+look for a pattern across the peaks.
 
 ```{python}
 ica_input = working.copy()
 ```
 
-### Route 1: mark possible blinks and drop overlapping trials
+### Route 1: mark possible eye activity and drop overlapping trials
 
-The peak gives us one instant, but a blink takes time. For this exercise,
+The peak gives us one instant, but an eye movement takes time. For this exercise,
 we'll mark **150 ms before and 150 ms after** each candidate. That's
 0.3 seconds in total. Run this cell once to add the marks to `working`.
 
@@ -645,11 +655,15 @@ working.save(clean_path, overwrite=True)
 print("Saved", clean_path)
 ```
 
-That's the checkpoint: a cleaned continuous recording with its bad
-intervals still marked. Notebook 3 opens this file. You
-can go straight there if you're short on time.
+::: {.callout-tip}
+### You have everything you need for Notebook 3
 
-## Route 2 (optional): reduce blinks with ICA
+You've saved the cleaned recording with the bad intervals marked.
+You can go straight to Notebook 3 or stay to explore another way
+to handle eye activity that might let us keep more trials.
+:::
+
+## Route 2 (optional): reduce eye activity in the EEG with ICA
 
 One blink can cost us a whole trial. Could we reduce the blink and
 keep the rest of the signal?
@@ -683,9 +697,9 @@ resulting signals **components**. Ideally, here we'd recover one per voice.
 ### What does this have to do with EEG?
 
 Like the microphones, each electrode picks up a mixture. Remember how
-the same blink was large at the front and much smaller farther back?
-That pattern repeats across blinks. ICA can often separate much of the
-eye activity into one or two components.
+the peak around 211 seconds was largest at the front? When that pattern
+repeats, ICA can often separate much of the eye activity into one or
+two components.
 
 <img src="_resources/ica-blink.png" width="800" alt="In this simplified example, ICA separates a blink from ongoing activity. Rebuilding the electrode traces without the blink component keeps the same stretch of time.">
 
@@ -717,16 +731,16 @@ MNE automatically leaves out channels marked as bad. We cleared those
 flags after interpolation, so we'll use all 64 channels, including `Fp1`
 and `Fp2`.
 
-Remember `ica_input`? We made that copy **before** marking the blinks.
+Remember `ica_input`? We made that copy **before** marking the peaks at `Fp2`.
 That way MNE can skip the intervals we marked for movement and muscle
-activity and still learn the blink pattern. To speed things up, we'll
+activity and still look for a pattern across those peaks. To speed things up, we'll
 use every second sample (`decim=2`) for the fit.
 
 ```{python}
 ica.fit(ica_input, decim=2, reject_by_annotation=True)
 ```
 
-### Which component looks like a blink?
+### Which component might reflect eye activity?
 
 Each little head shows how much one component contributes to the signal
 at different electrodes. The nose is at the top. Which map has particularly
@@ -745,12 +759,7 @@ question. A good blink can make a much bigger splash than a rare beep.
 
 ### A little help from MNE
 
-If we record the heartbeat with an **electrocardiogram (ECG)**, we can
-look for a component that follows each beat. Similarly, electrodes near
-the eyes can record an **electrooculogram (EOG)** to help us spot blinks
-and eye movements.
-
-We don't have a dedicated EOG channel, so let's use `Fp2` again. Earlier
+Let's use `Fp2` again. Earlier
 we asked **when** the peaks occurred. Now we'll ask **which component**
 follows `Fp2`. We'll look for a correlation stronger than 0.3 in either
 direction, because a peak in one trace can be a dip in the other.
@@ -762,18 +771,25 @@ blink_components, scores = ica.find_bads_eog(
 print("Component numbers:", *blink_components)
 ```
 
-Did MNE pick the same number as you? In our example we get `1`. Find
-`ICA001` on the maps above. `Fp2` picks up brain activity too, so check
-that the pattern is strongest near the eyes before you decide.
+How does MNE's suggestion compare with the other components?
+
+```{python}
+ica.plot_scores(scores);
+```
+
+Each bar shows one component's correlation with `Fp2`. Look for the bar
+that reaches furthest from zero, above or below. Does its number match
+the map you picked?
 
 ### Rebuild the EEG
 
-We'll leave out component `1` and rebuild the EEG on a copy. If your
-result differs, use the number you identified from the map and the
-correlation. If they don't agree, stop here.
+In our example, the map and the correlation both point to `ICA001`.
+If yours agree on a different component, use its number below. If they
+disagree, stop here: `Fp2` picks up brain activity too.
 
 ```{python}
-ica_cleaned = ica.apply(ica_input.copy(), exclude=[1])
+blink_component = 1
+ica_cleaned = ica.apply(ica_input.copy(), exclude=[blink_component])
 ```
 
 ### Did it work?
@@ -819,8 +835,8 @@ peaks can you still recognise, and which have changed?
 ### Should we always use ICA?
 
 Sometimes we can afford to lose a few trials. When trials are scarce,
-correcting a recurring artifact may be worth the extra work. We'd still
-need to check other blinks and look for unwanted changes before deciding
+correcting a recurring artefact may be worth the extra work. We'd still
+need to check other peaks and look for unwanted changes before deciding
 which trials to keep.
 :::
 
@@ -828,7 +844,7 @@ which trials to keep.
 
 You've filtered the recording, spotted faulty electrodes, changed the
 reference and interpolated the bad channels. You marked bad moments and
-explored another way to handle a recurring artifact: ICA.
+explored another way to handle a recurring artefact: ICA.
 
 Notebook 3 uses the recording we saved **before** this optional exercise.
 Time to get back to the beeps: **does the brain respond differently to

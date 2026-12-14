@@ -102,7 +102,13 @@ How big is the whole array? `.shape` gives us the number of rows first, then the
 raw.get_data().shape
 ```
 
-That's 64 channels and 122,880 samples per channel. Nearly eight million values!
+That's 64 channels and 122,880 samples per channel. Where does that second number come from? We recorded eight minutes of EEG at 256 samples per second.
+
+```{python}
+8 * 60 * 256
+```
+
+That's 122,880 samples for **one** electrode. Across all 64, that's nearly eight million voltage measurements!
 
 We could spend a while looking through those numbers. Or we could plot them.
 
@@ -219,7 +225,11 @@ There's one important detail about EEG that we haven't explored yet. Each trace 
 
 So what happens to the trace if we change the reference? Let's compare the same two seconds of `C3` and `CP4` at the same scale, changing only the reference.
 
-We'll take two seconds of the filtered recording. Calling `.copy()` first keeps `raw` intact. The demo marks two unreliable channels; you'll see how we find them in Notebook 2.
+Let's take the stretch from 20 to 22 seconds. Calling `.copy()` first keeps `raw` intact.
+
+```{python}
+reference_demo = raw.copy().crop(20, 22)
+```
 
 ### 1. Start with three electrodes on the left
 
@@ -228,10 +238,11 @@ Feel the bony bump just behind your left ear. That's your left **mastoid**. Our 
 At each instant, the `C3` trace shows the voltage at `C3` minus that average. The green dots inside the head show which electrodes contribute. The dot outside represents their average.
 
 ```{python}
-reference_demo = raw.copy().pick("eeg").crop(20, 22)
-reference_demo.info["bads"] = ["FC5", "P4"]
-
-
+#| code-fold: true
+#| code-summary: "Plot C3 and CP4 alongside the reference electrodes"
+#| jupyter:
+#|   source_hidden: true
+### Plot C3 and CP4 alongside the reference electrodes
 def plot_reference(recording, title, reference_point, sources):
     """Draw the reference example alongside the EEG traces."""
     fig, (head, ax) = plt.subplots(
@@ -273,6 +284,9 @@ def plot_reference(recording, title, reference_point, sources):
 
 
 left_points = [(-0.75, -0.57, "P9"), (-0.50, -0.37, "P7"), (-0.84, -0.10, "TP7")]
+paired_points = [(-0.75, -0.57, "P9"), (0.75, -0.57, "P10")]
+scalp_points = [(-0.5, 0.55, ""), (0, 0.75, ""), (0.5, 0.55, ""),
+                (-0.75, 0.1, ""), (0.75, 0.1, ""), (-0.4, -0.55, ""), (0.4, -0.55, "")]
 plot_reference(reference_demo, "Reference: mean of P9, P7 and TP7", (-1.15, -0.55), left_points)
 ```
 
@@ -284,24 +298,23 @@ What if we use both sides? This time we'll subtract the mean of `P9` on the left
 
 ```{python}
 paired = reference_demo.copy().set_eeg_reference(["P9", "P10"])
-plot_reference(paired, "Reference: mean of P9 and P10", (0, -1.15),
-               [(-0.75, -0.57, "P9"), (0.75, -0.57, "P10")])
+plot_reference(paired, "Reference: mean of P9 and P10", (0, -1.15), paired_points)
 ```
 
 ### 3. Use the average
 
-Instead of picking a pair, we can subtract the mean of all scalp EEG channels that aren't flagged as bad. The green dots show how this reference draws on electrodes across the scalp.
+Instead of picking a pair, let's subtract the mean of all 64 EEG channels. The green dots show just a few of the electrodes that contribute to this average.
 
 ```{python}
 averaged = reference_demo.copy().set_eeg_reference("average")
-scalp_points = [(-0.5, 0.55, ""), (0, 0.75, ""), (0.5, 0.55, ""),
-                (-0.75, 0.1, ""), (0.75, 0.1, ""), (-0.4, -0.55, ""), (0.4, -0.55, "")]
-plot_reference(averaged, "Reference: mean of good EEG channels", (0, -1.15), scalp_points)
+plot_reference(averaged, "Reference: mean of all 64 EEG channels", (0, -1.15), scalp_points)
 ```
 
 <p align="center"><img src="_resources/three-spider-men.jpg" width="280" alt="Three Spider-Men pointing at one another."></p>
 
 Same recording. Three references. Naturally, each one thinks it has the right perspective.
+
+Changing the reference changes the voltage we see at each electrode. But at any given moment, the **difference between `C3` and `CP4`** stays the same. That's because we subtract the same reference voltage from both electrodes.
 
 ### What if the average includes a noisy channel?
 

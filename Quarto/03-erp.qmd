@@ -80,31 +80,16 @@ Let's get MNE to do the translation.
 events, event_id = mne.events_from_annotations(raw)
 ```
 
-What does our very first beep look like now?
+What do the first five beeps look like now?
 
 ```{python}
-events[0]
+events[:5]
 ```
 
-Three numbers for one beep! What do they mean?
-
-- **First number (`1139`):** the sample at which the beep started.
-- **Second number (`0`):** if a channel recorded the experiment's trigger
-  signals, this number could tell us its value just before the trigger
-  changed. We're creating events from annotations, so MNE puts zero here.
-- **Third number (`2`):** the code for the type of beep.
-
-Now let's look at the first 20 beeps. Each row is one beep.
-
-```{python}
-events[:20]
-```
-
-Look down the **last column**. Lots of `2`s and the occasional `1`.
-Which code do you think represents the rare tone?
-
-MNE also gave us `event_id`, a dictionary that matches each tone name
-to its code. Let's check your prediction.
+Each row is one beep. The first column gives its start sample. MNE puts
+zero in the middle column when we create events from annotations.
+The last column gives the tone code. All five are `2`. Which tone is
+that? Let's check `event_id`.
 
 ```{python}
 event_id
@@ -116,7 +101,9 @@ later without having to remember which number means what.
 
 ### Cutting the data
 
-We know where each beep starts. How much EEG shall we take on either side?
+In Notebook 2, we cut the EEG into regular half-second windows. This time
+we'll line them up with the beeps. Each tone presentation is a **trial**.
+The stretch of EEG we take around it is an **epoch**.
 
 For this experiment, let's take **200 ms before** the beep to see what
 the EEG was doing just before the sound, and **600 ms after** it to
@@ -149,12 +136,13 @@ of movement in it. With `reject_by_annotation=True`, MNE drops the whole
 epoch if **any part** overlaps a bad interval. It also skips incomplete
 windows at the edges of the recording.
 
-Let's look at 12 of the trials we kept, side by side. That's about ten
-seconds of EEG across all 64 channels. Find the vertical line at time
-zero in each trial. That's where the beep started.
+Let's look at 12 trials side by side. The dashed lines separate the
+epochs. Find the labelled tone markers. Why does each beep come a
+little after the start of its epoch?
 
 ```{python}
-epochs.plot(n_epochs=12, n_channels=64, scalings={"eeg": 100e-6});
+epochs.plot(n_epochs=12, n_channels=64, events=True, event_id=True,
+            scalings={"eeg": 100e-6});
 ```
 
 ### Baseline correction
@@ -380,21 +368,26 @@ deviants_dropped = deviants_before - deviants_kept
 print(f"We dropped {deviants_dropped} out of {deviants_before} deviant trials.")
 ```
 
-We had fewer deviants to begin with. Which tone lost a larger
-**proportion** of its trials?
+We started with fewer deviants, so look at how many trials we dropped
+**out of** each total. Which tone lost a larger **proportion** of its trials?
 
 ## What is an ERP?
 
-Remember the crowded timeline in Notebook 1? Each of those markers gave
-us a chance to measure the response to a tone. Now we can put those
-repetitions to work.
+Why did we need so many repetitions? Let's look at the deviant trials
+at one electrode, `Pz`. Each row in the image is one trial. The colour
+shows the voltage.
 
-An **event-related potential** (ERP) is an average waveform aligned to
-an event. In any one trial, EEG related to the event is mixed with
-ongoing brain activity, muscle activity, and whatever else the
-electrodes picked up. When we align trials at the tone, activity that
-consistently happens at the same delay can survive averaging. Activity
-that varies at random across trials tends to cancel out.
+```{python}
+screened_epochs["deviant"].plot_image(picks="Pz");
+```
+
+Look down the rows, then at the average underneath. Can you see a
+pattern in the average that's hard to spot in a single trial?
+
+That average, lined up with the start of the tone, is an **event-related
+potential (ERP)**. Activity that repeats at the same delay stands out
+as we average. Activity that varies randomly across trials tends to
+cancel out.
 
 Let's average the usable trials separately for each tone. MNE calls
 each average an **`Evoked` object**.
@@ -406,21 +399,25 @@ evoked_deviant = screened_epochs["deviant"].average()
 
 ## One electrode, two curves
 
-We averaged the **trials**, not the electrodes. Pick any of the 64 electrodes
-and it still has two curves: one for standards and one for deviants. Let's try `Pz`.
+We averaged the **trials**, so we still have two curves at each of our
+64 electrodes. Let's compare them at `Pz`.
 
-For a rare sound that calls for a response, we often expect a positive wave
-over the centre and back of the scalp: the **P300 (P3b)**. We'll look from
-**300 to 500 ms** after the tone. The name is a hint, not an appointment.
+Participants were asked to press a button whenever they heard the rare,
+higher-pitched tone. When people detect a target like this, we often see
+a positive wave over the centre and back of the scalp a few hundred
+milliseconds later. This is the **P300 (P3b)**. We'll look from
+**300 to 500 ms** after the tone.
 
 ```{python}
 tones = {"Standard": evoked_standard, "Deviant": evoked_deviant}
 fig, ax = plt.subplots()
-ax.axvspan(0.3, 0.5, color="0.9")
-mne.viz.plot_compare_evokeds(tones, picks="Pz", axes=ax, title="Two tones at Pz");
+ax.axvspan(300, 500, color="0.9")
+mne.viz.plot_compare_evokeds(tones, picks="Pz", axes=ax, time_unit="ms",
+                             title="Two tones at Pz");
 ```
 
-Which curve sits higher in the shaded window? Would you get exactly the same picture at `Fz`?
+**Your first ERP comparison!** Which tone produced the more positive
+response in the shaded window? Is that what you expected?
 
 ### Same window, whole scalp
 
@@ -458,9 +455,9 @@ we'd keep them separate.
 ```{python}
 parietal_channels = ["CPz", "Pz", "P1", "P2"]
 fig, ax = plt.subplots()
-ax.axvspan(0.3, 0.5, color="0.9")
+ax.axvspan(300, 500, color="0.9")
 mne.viz.plot_compare_evokeds(tones, picks=parietal_channels, combine="mean",
-                             axes=ax, title="Two tones over four electrodes");
+                             axes=ax, time_unit="ms", title="Two tones over four electrodes");
 ```
 
 Does the difference you saw at Pz still show up when its neighbours join in?
@@ -468,15 +465,14 @@ Does the difference you saw at Pz still show up when its neighbours join in?
 ::: {.callout-note}
 ### What can we conclude?
 
-We can describe the *timing, sign and size* of the difference in this
-participant. The deviant is rarer, has a higher pitch, and is the only
-tone the participant responds to. A difference between the two averages
-alone doesn't tell us which of those changes caused it. Which part of
-the experiment would you change to find out?
+In our worked example, the deviant produced a more positive response
+over these four electrodes from 300 to 500 ms. Was that because it was
+rarer, higher in pitch or the target for a button press? This comparison
+alone can't tell us.
 :::
 
-If the result surprises you, go back to the trial counts or revisit one
-of the choices you made in Notebook 2.
+That's one participant. How consistently do we see this pattern across
+people? In Notebook 4, we'll compare ten participants.
 
 ## Save your two averages
 
