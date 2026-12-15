@@ -19,7 +19,6 @@ In this first notebook, we'll explore the recording, find out where everything i
 We know what the participant heard. But where is the recording, and how do we get Python to read it? We'll use **MNE-Python** to work with the EEG and **Matplotlib** to draw our figures.
 
 ```{python}
-import ipympl
 import matplotlib.pyplot as plt
 import mne
 from matplotlib.patches import Ellipse
@@ -32,6 +31,7 @@ This turns on interactive plots and keeps MNE's messages short. Running locally?
 
 ```{python}
 #| eval: false
+import ipympl
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
 %matplotlib widget

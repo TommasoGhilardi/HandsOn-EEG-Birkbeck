@@ -13,6 +13,7 @@ execute:
 format:
   html:
     embed-resources: true
+    css: reports.css
     page-layout: full
     lightbox: true
     toc: true

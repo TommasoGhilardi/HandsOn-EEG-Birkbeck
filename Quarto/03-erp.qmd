@@ -20,7 +20,6 @@ going back to the file for each one.
 ```{python}
 from pathlib import Path
 
-import ipympl
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
@@ -33,6 +32,7 @@ This turns on interactive plots and keeps MNE's messages short. Running locally?
 
 ```{python}
 #| eval: false
+import ipympl
 mne.set_log_level("WARNING")
 mne.viz.set_browser_backend("matplotlib")
 %matplotlib widget
