@@ -108,16 +108,16 @@ def add_teaching_artifacts(raw):
     rng = np.random.default_rng(42)
     noise = rng.normal(0, 250e-6, size=raw.n_times)
     raw.apply_function(lambda signal: signal + noise, picks=["P4"])
-    add_practice_mains_hum(raw, flat_channel="FC5")
+    add_practice_mains_hum(raw, flat_channel="Fp1")
     add_movements(raw, rng)
     add_jaw_burst(raw, rng)
     raw.info["description"] += "; teaching copy: simulated channel faults, mains, motion and jaw activity"
 
 
 def reference_teaching_copy(raw):
-    """Use a local left reference, keeping only the simulated dropout flat."""
+    """Make the original near-flat Fp1 fault visible despite re-referencing."""
     raw.set_eeg_reference(["P9", "P7", "TP7"])
-    raw.apply_function(lambda signal: np.zeros_like(signal), picks=["FC5"])
+    raw.apply_function(lambda signal: np.zeros_like(signal), picks=["Fp1"])
     raw.info["description"] += "; re-referenced to mean of P9, P7 and TP7 for teaching"
 
 
@@ -126,10 +126,13 @@ def prepare_evokeds(raw, subject, output):
     _, flat = mne.preprocessing.annotate_amplitude(
         raw, flat={"eeg": 0.1e-6}, min_duration=1, bad_percent=50, picks="eeg",
     )
+    # In these ten runs Fp1 is nearly flat, but small fluctuations defeat
+    # the consecutive-sample test. Exclude it before LOF and referencing.
+    bads = set(flat) | {"Fp1"}
     noisy = mne.preprocessing.find_bad_channels_lof(
-        raw, picks=[name for name in raw.ch_names if name not in flat], threshold=2,
+        raw, picks=[name for name in raw.ch_names if name not in bads], threshold=2,
     )
-    raw.info["bads"] = sorted(set(flat) | set(noisy))
+    raw.info["bads"] = sorted(bads.union(noisy))
     print(f"{subject}: flagged channels {raw.info['bads']}", flush=True)
     raw.set_eeg_reference("average")
     if raw.info["bads"]:

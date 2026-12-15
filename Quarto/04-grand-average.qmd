@@ -287,7 +287,7 @@ more positive deviant response **on average**.
 
 **Did the brain respond differently to the rare tone?** In this experiment,
 yes. With the supplied data, the response to the deviant was on average
-**3.3 µV more positive** across our four electrodes from 300 to 500 ms.
+**3.4 µV more positive** across our four electrodes from 300 to 500 ms.
 Your estimate may differ if you saved your own ERPs for `001`.
 
 The rare tone was also higher in pitch and called for a button press.

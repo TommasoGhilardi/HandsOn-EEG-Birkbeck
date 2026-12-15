@@ -346,15 +346,15 @@ automatic method is perfect. Frontal electrodes are closer to the eyes
 and muscles, and can look noisier even when they're recording exactly as
 expected. Do the candidates match the names you wrote down?
 
-Let's look more closely at `FC5` and `P4`, each with two neighbours.
+Let's look more closely at `Fp1` and `P4`, each with two neighbours.
 `picks` tells MNE which channels to **show**. All 64 are still in `working`.
 
 ```{python}
-channels = ["FC3", "FC5", "FT7", "P2", "P4", "P6"]
+channels = ["AF7", "Fp1", "Fpz", "P2", "P4", "P6"]
 working.plot(picks=channels, start=20, duration=10, scalings={"eeg": 100e-6});
 ```
 
-Compare `FC5` with `FC3` and `FT7`. Now compare `P4` with `P2` and `P6`.
+Compare `Fp1` with `AF7` and `Fpz`. Now compare `P4` with `P2` and `P6`.
 Which trace barely moves? Which one runs off the plot?
 Let's mark both as bad.
 
@@ -363,7 +363,7 @@ working.info["bads"] = flat_channels + noisy_channels
 working.info["bads"]
 ```
 
-Remember the empty list in Notebook 1? It now contains `FC5` and `P4`.
+Remember the empty list in Notebook 1? It now contains `Fp1` and `P4`.
 **Marking a channel as bad doesn't delete it.** We can still inspect
 both traces, but many MNE operations check `info["bads"]` and leave
 those channels out by default. Let's see what that means for our reference.
@@ -375,7 +375,7 @@ Now that we've identified the bad channels, we can switch to the
 subtract the average voltage from each good channel. If we included
 `P4` in that average, we'd spread some of its noise to the other channels.
 
-Because we've marked `FC5` and `P4` as bad, MNE leaves them out when
+Because we've marked `Fp1` and `P4` as bad, MNE leaves them out when
 it calculates the average. How many of our 64 channels contribute to it?
 
 ```{python}
@@ -386,7 +386,7 @@ working.set_eeg_reference("average")
 
 We've changed the reference, but we still have two channels we can't
 use. Could their neighbours tell us something about the signal we're
-missing at `FC5` and `P4`?
+missing at `Fp1` and `P4`?
 
 Remember the map of electrodes in Notebook 1? MNE uses those positions
 and the signals from the good electrodes to estimate what each bad
@@ -433,7 +433,7 @@ axes = fig.subplots(len(channels), 2, sharex=True, sharey=True)
 axes[0, 0].set_title("Before interpolation")
 axes[0, 1].set_title("After interpolation")
 for row, name in enumerate(channels):
-    colour = "tab:orange" if name in ("FC5", "P4") else "tab:blue"
+    colour = "tab:orange" if name in ("Fp1", "P4") else "tab:blue"
     axes[row, 0].set_ylabel(name, rotation=0, labelpad=22, va="center")
     for ax, traces in zip(axes[row], (before_interp, after_interp)):
         ax.plot(times, traces[row], color=colour, linewidth=0.8)
@@ -445,11 +445,11 @@ fig.savefig(image, format="png")
 display(Image(data=image.getvalue()))
 ```
 
-Follow the two orange traces from left to right. Is `FC5` still flat?
+Follow the two orange traces from left to right. Is `Fp1` still flat?
 Does `P4` still dwarf its neighbours? Pick a peak in one of the blue
 traces. Can you find it at the same time on both sides?
 
-Have we recovered the original EEG at `FC5` and `P4`?
+Have we recovered the original EEG at `Fp1` and `P4`?
 Even if the new traces look convincing, they're estimates. We can't
 recover exactly what those two electrodes would have measured.
 
@@ -590,8 +590,8 @@ for i in range(len(windows.drop_log)):  # Check each window
 bad_starts
 ```
 
-In our example, we found 11 bad windows. Does that mean the participant
-moved 11 times? Look at `62.5` and `63.0`. The second window starts
+In our example, we found 10 bad windows. Does that mean the participant
+moved 10 times? Look at `73.0` and `73.5`. The second window starts
 just as the first ends. One movement can span several windows.
 
 Let's mark each rejected window on `working` as a `BAD_segment`.
@@ -624,7 +624,8 @@ from left to right.
 
 Let's use `picks` again to focus on six electrodes. Around **211 seconds**,
 can you spot a large deflection at `Fp2`, just above the right eye?
-Compare it with `Fp1` and `Fpz`. Now follow it back along the midline
+Compare it with `Fpz` and our interpolated estimate at `Fp1`.
+Now follow it back along the midline
 from `Fz` to `Cz` to `Pz`. What happens to its size?
 
 ```{python}
@@ -632,8 +633,12 @@ blink_channels = ["Fp1", "Fpz", "Fp2", "Fz", "Cz", "Pz"]
 working.plot(picks=blink_channels, start=207, duration=10, scalings={"eeg": 100e-6});
 ```
 
-The deflection is largest at the front. Could we find similar peaks
-throughout the recording?
+Can you see the two large peaks at `Fp2`? Notice how quickly they rise
+and how they gradually return towards the baseline. They're largest at
+the front of the head and get smaller towards the back.
+
+These are typical features of **blink-like artefacts**. Could we find
+similar peaks throughout the recording?
 
 Electrodes near the eyes can record an **electrooculogram (EOG)**.
 We don't have dedicated EOG channels here,
@@ -819,7 +824,10 @@ question. A good blink can make a much bigger splash than a rare beep.
 
 ### A little help from MNE
 
-Let's use `Fp2` again. Earlier
+If we'd recorded the participant's heartbeat with an **electrocardiogram
+(ECG)**, we could look for a component that follows each beat.
+
+Here we're interested in eye activity, so let's use `Fp2` again. Earlier
 we asked **when** the peaks occurred. Now we'll ask **which component**
 follows `Fp2`. We'll look for a correlation stronger than 0.3 in either
 direction, because a peak in one trace can be a dip in the other.

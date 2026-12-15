@@ -4,7 +4,7 @@ subtitle: "Birkbeck · The auditory oddball task and your first look at EEG"
 jupyter: python3
 ---
 
-Today we'll work with EEG recorded while a participant listened to the same tone over and over. Every so often, a higher-pitched tone broke the pattern. That's the **oddball**.
+Today we'll work with EEG from an **auditory oddball** experiment. We'll focus on two sounds: a frequent low-pitched tone and a rare higher-pitched tone. Participants were asked to press a button whenever they heard the higher-pitched tone.
 
 We'll call the frequent 500 Hz tones **standards** and the rarer 1,000 Hz tones **deviants**.
 
