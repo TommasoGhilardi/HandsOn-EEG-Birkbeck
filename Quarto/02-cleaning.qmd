@@ -275,6 +275,7 @@ what happened to the electrode.
 Let's compare the filtered traces at the same scale. Can you find one
 that hardly moves and another that seems to be doing far too much?
 Scroll forward in time. Do the same two channels still stand out?
+Write down their names so you can compare your choices with MNE's.
 
 ```{python}
 working.plot(start=20, duration=10, n_channels=64, scalings={"eeg": 100e-6});
@@ -343,8 +344,19 @@ print("Noisy candidates:", noisy_channels)
 Here the cut-offs are deliberately simple. A word of caution: no
 automatic method is perfect. Frontal electrodes are closer to the eyes
 and muscles, and can look noisier even when they're recording exactly as
-expected. Do the candidates match what you saw? `FC5` hardly moves, and
-`P4` is so noisy it runs off the plot. Let's mark both as bad.
+expected. Do the candidates match the names you wrote down?
+
+Let's look more closely at `FC5` and `P4`, each with two neighbours.
+`picks` tells MNE which channels to **show**. All 64 are still in `working`.
+
+```{python}
+channels = ["FC3", "FC5", "FT7", "P2", "P4", "P6"]
+working.plot(picks=channels, start=20, duration=10, scalings={"eeg": 100e-6});
+```
+
+Compare `FC5` with `FC3` and `FT7`. Now compare `P4` with `P2` and `P6`.
+Which trace barely moves? Which one runs off the plot?
+Let's mark both as bad.
 
 ```{python}
 working.info["bads"] = flat_channels + noisy_channels
@@ -380,6 +392,17 @@ Remember the map of electrodes in Notebook 1? MNE uses those positions
 and the signals from the good electrodes to estimate what each bad
 channel might have recorded. That's called **interpolation**.
 
+We've already changed the reference. Let's keep a snapshot of our six
+traces now so we can see what interpolation alone changes.
+
+```{python}
+before_interp, times = working.get_data(
+    picks=channels, tmin=20, tmax=30, units="uV", return_times=True
+)
+```
+
+Which two traces do you expect to change? What about the other four?
+
 ```{python}
 working.interpolate_bads(reset_bads=True)
 ```
@@ -390,13 +413,43 @@ working.interpolate_bads(reset_bads=True)
 working.info["bads"]
 ```
 
-The list is empty again. Do the estimates look plausible? Compare
-`FC5` with `FC3` and `P4` with `CP2`.
+The list is empty again. Let's put the same ten seconds side by side.
+Each row uses the same voltage scale on both sides. The biggest swings
+at `P4` go beyond the edges of its panel.
 
 ```{python}
-working.plot(start=30, duration=10, n_channels=64, scalings={"eeg": 100e-6});
+#| code-fold: true
+#| code-summary: "Compare six channels before and after interpolation"
+#| jupyter:
+#|   source_hidden: true
+### Compare six channels before and after interpolation
+from IPython.display import Image, display
+from matplotlib.figure import Figure
+from io import BytesIO
+
+after_interp = working.get_data(picks=channels, tmin=20, tmax=30, units="uV")
+fig = Figure(figsize=(10, 6), layout="constrained")
+axes = fig.subplots(len(channels), 2, sharex=True, sharey=True)
+axes[0, 0].set_title("Before interpolation")
+axes[0, 1].set_title("After interpolation")
+for row, name in enumerate(channels):
+    colour = "tab:orange" if name in ("FC5", "P4") else "tab:blue"
+    axes[row, 0].set_ylabel(name, rotation=0, labelpad=22, va="center")
+    for ax, traces in zip(axes[row], (before_interp, after_interp)):
+        ax.plot(times, traces[row], color=colour, linewidth=0.8)
+        ax.set(xlim=(20, 30), ylim=(-100, 100), yticks=[-50, 0, 50])
+fig.supylabel("Voltage (µV)")
+fig.supxlabel("Time in recording (s)")
+image = BytesIO()
+fig.savefig(image, format="png")
+display(Image(data=image.getvalue()))
 ```
 
+Follow the two orange traces from left to right. Is `FC5` still flat?
+Does `P4` still dwarf its neighbours? Pick a peak in one of the blue
+traces. Can you find it at the same time on both sides?
+
+Have we recovered the original EEG at `FC5` and `P4`?
 Even if the new traces look convincing, they're estimates. We can't
 recover exactly what those two electrodes would have measured.
 
@@ -416,13 +469,27 @@ Would you discard that electrode for the whole recording?
 Remember the annotations in Notebook 1? We can use the label `BAD_segment`
 to mark just the stretch of time we want to leave out.
 
+::: {.callout-note}
+### Why `BAD_`?
+
+`standard` and `deviant` mark when each tone began. Annotations that
+start with `BAD` tell MNE which stretches of EEG we want to leave out.
+In Notebook 3, we'll ask MNE to drop any trial that overlaps one of
+these intervals.
+
+We could use `BAD_movement`, `BAD_blink` or `BAD_muscle`. MNE looks
+for `BAD` at the start. The underscore just makes the label easier to read.
+
+**Marking an interval doesn't delete the EEG or the tone markers.**
+:::
+
 Watch for traces that swing together. Compare `C3` and `CP4` around
-63 seconds. Scroll forward to 73 seconds and compare `F4` and `P7`.
+63 seconds. In the same plot, compare `F4` and `P7` around 73 seconds.
 Is the biggest swing always at the same electrode?
 
 ```{python}
 working.annotations.append(onset=0, duration=0, description="BAD_segment")
-working.plot(start=62, duration=10, n_channels=64, scalings={"eeg": 100e-6});
+working.plot(start=62, duration=20, n_channels=64, scalings={"eeg": 100e-6});
 ```
 
 Click inside the plot and press **A**. Check that `BAD_segment` is selected.
@@ -538,7 +605,7 @@ working.annotations.append(onset=bad_starts, duration=window_length, description
 #### Let's check what happened
 
 ```{python}
-working.plot(start=87, duration=10, n_channels=64, scalings={"eeg": 100e-6});
+working.plot(start=87, duration=20, n_channels=64, scalings={"eeg": 100e-6});
 ```
 
 Compare `FC4` and `CP3` around 89 seconds. Do the red bands cover
@@ -555,12 +622,14 @@ Participants in this experiment were asked to **keep their eyes closed**.
 Does that rule out eye movements? Try closing your eyes and looking
 from left to right.
 
-Look at `Fp2`, just above the right eye, around **211 seconds**. Can you
-spot a large deflection? Follow it back to `Fz`, `Cz` and `Pz`. What
-happens to its size?
+Let's use `picks` again to focus on six electrodes. Around **211 seconds**,
+can you spot a large deflection at `Fp2`, just above the right eye?
+Compare it with `Fp1` and `Fpz`. Now follow it back along the midline
+from `Fz` to `Cz` to `Pz`. What happens to its size?
 
 ```{python}
-working.plot(start=207, duration=10, n_channels=64, scalings={"eeg": 100e-6});
+blink_channels = ["Fp1", "Fpz", "Fp2", "Fz", "Cz", "Pz"]
+working.plot(picks=blink_channels, start=207, duration=10, scalings={"eeg": 100e-6});
 ```
 
 The deflection is largest at the front. Could we find similar peaks
@@ -617,17 +686,8 @@ Look again at `Fp2` around 211 seconds. Do the red bands cover the
 deflections you spotted? Would you have marked all of them?
 
 ```{python}
-working.plot(start=207, duration=10, n_channels=64, scalings={"eeg": 100e-6});
+working.plot(picks=blink_channels, start=207, duration=10, scalings={"eeg": 100e-6});
 ```
-
-::: {.callout-note}
-### The `BAD_` naming convention
-
-MNE recognises annotations that start with `BAD_` when we ask it to reject
-epochs that overlap bad segments. We've used `BAD_segment` for all the
-intervals we want to leave out. We haven't deleted the samples or the
-original tone markers. In Notebook 3 we'll see how many trials remain.
-:::
 
 ## Save the cleaned recording
 
