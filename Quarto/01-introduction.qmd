@@ -19,9 +19,14 @@ In this first notebook, we'll explore the recording, find out where everything i
 We know what the participant heard. But where is the recording, and how do we get Python to read it? We'll use **MNE-Python** to work with the EEG and **Matplotlib** to draw our figures.
 
 ```{python}
+import os
+
 import matplotlib.pyplot as plt
 import mne
 from matplotlib.patches import Ellipse
+
+os.environ["MNE_BROWSER_THEME"] = "light"
+plt.style.use("default")
 ```
 
 ::: {.callout-warning}

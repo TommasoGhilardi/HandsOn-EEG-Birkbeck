@@ -18,11 +18,15 @@ going back to the file for each one.
 
 
 ```{python}
+import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
+
+os.environ["MNE_BROWSER_THEME"] = "light"
+plt.style.use("default")
 ```
 
 ::: {.callout-warning}

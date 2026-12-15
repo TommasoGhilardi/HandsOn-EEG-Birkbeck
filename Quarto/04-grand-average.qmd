@@ -23,12 +23,16 @@ we'll use your pair for participant `001`.
 :::
 
 ```{python}
+import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import mne
 import pandas as pd
 from statsmodels.formula.api import mixedlm
+
+os.environ["MNE_BROWSER_THEME"] = "light"
+plt.style.use("default")
 ```
 
 ::: {.callout-warning}

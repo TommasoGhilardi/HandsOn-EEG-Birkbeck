@@ -25,11 +25,15 @@ Let's load the recording as we did in Notebook 1. First, we'll import
 the libraries we need.
 
 ```{python}
+import os
 from pathlib import Path
 
 import matplotlib.pyplot as plt
 import mne
 import numpy as np
+
+os.environ["MNE_BROWSER_THEME"] = "light"
+plt.style.use("default")
 ```
 
 ::: {.callout-warning}

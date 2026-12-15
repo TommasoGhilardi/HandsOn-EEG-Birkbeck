@@ -57,7 +57,23 @@ show the worked code, plots and results.
    Wait for Pixi to finish installing the packages.
 4. Open `Notebooks/01-introduction.ipynb`. In the notebook's kernel picker,
    select Pixi's Python.
-5. Run the cells in order with **Shift + Enter**.
+5. Run the cells in order with **Shift + Enter**. For separate plot windows,
+   follow the Qt instructions below when you reach the JupyterLite setup cell.
+
+## Open plots in separate windows (optional)
+
+Pixi installs PySide6 and MNE's Qt browser. In each local notebook, run
+the imports first. Then run these lines in a new code cell **instead of**
+the JupyterLite setup cell:
+
+```python
+%matplotlib qt
+mne.viz.set_browser_backend("qt")
+```
+
+When you run `raw.plot()`, look for a separate window where you can scroll
+through the recording. To go back to plots inside the notebook, restart the
+kernel, run the imports and use the JupyterLite setup cell.
 
 ## Troubleshooting
 
